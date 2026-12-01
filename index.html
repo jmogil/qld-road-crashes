@@ -150,7 +150,7 @@ a.tablink{color:var(--accent);cursor:pointer}
   </section>
   <section>
     <h2>Area map</h2>
-    <div class="layer" id="ly-area"><label><input type="checkbox" id="on-area" checked> Show area map (ABS ASGS 2021)</label>
+    <div class="layer off" id="ly-area"><label><input type="checkbox" id="on-area"> Show area map (ABS ASGS 2021)</label>
     <div class="opts">
     <div class="row"><label class="lbl" for="level">Geography</label><select id="level">
       <option value="sa2">SA2 (546 areas)</option><option value="sa3">SA3 (82)</option><option value="sa4">SA4 (19)</option><option value="lga">LGA (78)</option><option value="preg">QPS police region (7)</option></select></div>
@@ -391,7 +391,7 @@ const mask = new Uint8Array(N), pass = new Uint8Array(N);
 const S = {
   y0: 2001, y1: 2025, sev: new Set([0, 1, 2, 3]), users: 0,
   f: { nature: -1, ctype: -1, speed: -1, light: -1, auth: -1 }, dow: 'all', hour: 'all',
-  areaOn: true, level: 'sa2', amode: 'value', measure: 'count', aggUnit: 'rate', suppress: true, selArea: null,
+  areaOn: false, level: 'sa2', amode: 'value', measure: 'count', aggUnit: 'rate', suppress: true, selArea: null,
   heatBw: 600, heatW: 'crash', hexRes: 8, hexK: 1, hexArea: 'road', hexNs: false,
   giPerm: true, giFdr: true, tab: 'map',
 };
@@ -1487,7 +1487,7 @@ function setLayer(layer, box, wrap, on) { $(box).checked = on; $(wrap).classList
 const radio = (id, v) => { const el = $(id).querySelector(`input[value="${v}"]`); if (el) el.checked = true; };
 function resetAll() {
   animStop(true); map.closePopup();
-  Object.assign(S, { y0: 2001, y1: 2025, sev: new Set([0, 1, 2, 3]), users: 0, dow: 'all', hour: 'all', areaOn: true, level: 'sa2', amode: 'value', measure: 'count', aggUnit: 'rate',
+  Object.assign(S, { y0: 2001, y1: 2025, sev: new Set([0, 1, 2, 3]), users: 0, dow: 'all', hour: 'all', areaOn: false, level: 'sa2', amode: 'value', measure: 'count', aggUnit: 'rate',
     suppress: true, selArea: null, heatBw: 600, heatW: 'crash', hexRes: 8, hexK: 1, hexArea: 'road', hexNs: false, giPerm: true, giFdr: true });
   for (const k in S.f) { S.f[k] = -1; $('f-' + k).value = -1; }
   Object.assign(TR, { geo: 'qld', area: 0, measure: 'count' });
@@ -1496,7 +1496,7 @@ function resetAll() {
   $('y0').value = 2001; $('y1').value = 2025; $('f-dow').value = 'all'; $('f-hour').value = 'all';
   $('sev').querySelectorAll('input').forEach(i => i.checked = +i.value < 4); $('users').querySelectorAll('input').forEach(i => i.checked = false);
   // area map
-  $('on-area').checked = true; $('ly-area').classList.remove('off'); $('level').value = 'sa2'; radio('amode', 'value');
+  $('on-area').checked = false; $('ly-area').classList.add('off'); $('level').value = 'sa2'; radio('amode', 'value');
   $('aggunit').value = 'rate'; $('suppress').checked = true; buildMeasureSelect();
   // layers and settings
   hexState = null; hexLayer.clearLayers(); $('status-hex').textContent = '';
