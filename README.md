@@ -1,4 +1,4 @@
-# Queensland road crashes: map and statistics
+# Queensland road crashes: map and statistics <img src="img/hex.png" align="right" height="139" alt="qld-road-crashes hex logo" />
 
 **Live site:** https://jmogil.github.io/qld-road-crashes/
 
@@ -36,6 +36,7 @@ You need a current Chrome, Edge, Firefox or Safari (the app uses `DecompressionS
 | `data/topo.js` | TopoJSON boundaries (generalised) + TMR state-controlled roads |
 | `data/tables.js` | The five aggregate TMR tables + Queensland ERP by age band and sex |
 | `lib/` | Leaflet 1.9.4, topojson-client 3, KDBush 3, h3-js 4.1 (bundled, no CDN) |
+| `img/` | Hex logo (SVG and PNG) and browser icons |
 | `build-scripts/` | Python used to pull and build the data (see below) |
 
 ## Rebuilding the data
