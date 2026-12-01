@@ -1,0 +1,1437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Queensland road crashes: map and statistics</title>
+<link rel="stylesheet" href="lib/leaflet.css">
+<style>
+:root{--surface:#ffffff;--surface-2:#f6f6f4;--line:#e2e2de;--text:#191919;--text-2:#666666;--accent:#257de0;--warn-bg:#fff4dc;--warn-line:#f2c46b}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--text);background:var(--surface)}
+body{display:flex;flex-direction:column}
+#topbar{display:flex;align-items:center;gap:18px;padding:0 16px;height:48px;border-bottom:1px solid var(--line);flex:0 0 auto;background:#fff}
+#topbar h1{font-size:15px;margin:0;font-weight:650;white-space:nowrap}
+#tabs{display:flex;gap:2px;height:100%;overflow-x:auto}
+#tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:0 12px;height:100%;color:var(--text-2);font-weight:550;white-space:nowrap}
+#tabs button.on{color:var(--text);border-bottom-color:var(--accent)}
+#views{flex:1;position:relative;min-height:0}
+.view{display:none;position:absolute;inset:0}
+.view.on{display:flex}
+aside{width:350px;flex:0 0 350px;overflow-y:auto;border-right:1px solid var(--line);background:#fff}
+#map{flex:1;min-width:0}
+main.page{flex:1;overflow-y:auto;background:var(--surface-2)}
+.pagein{max-width:1280px;margin:0 auto;padding:16px 20px 40px}
+.pagehead h2{font-size:18px;margin:4px 0 2px;text-transform:none;letter-spacing:0;color:var(--text)}
+.pagehead p{margin:0 0 12px;color:var(--text-2);max-width:900px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(520px,1fr));gap:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px 10px;min-width:0}
+.card.wide{grid-column:1/-1}
+.card h3{font-size:14px;margin:0 0 2px}
+.card .cap{margin:0 0 8px;color:var(--text-2);font-size:12px}
+.card .cfoot{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--text-2);margin-top:6px}
+.card .cfoot a{color:var(--accent);cursor:pointer;white-space:nowrap}
+.chart{position:relative;min-height:60px}
+.chart svg{display:block;overflow:visible}
+.lgd{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;margin:0 0 6px}
+.lgd span{display:inline-flex;align-items:center;gap:5px}
+.lgd i{display:inline-block;width:14px;height:3px;border-radius:2px}
+.lgd i.sq{height:10px;width:10px;border-radius:2px}
+#ctip{position:fixed;pointer-events:none;background:#191919;color:#fff;font-size:12px;padding:6px 8px;border-radius:5px;z-index:3000;display:none;max-width:320px;line-height:1.4}
+#ctip .r{display:flex;align-items:center;gap:6px;justify-content:space-between}
+#ctip .r b{font-weight:600;font-variant-numeric:tabular-nums;margin-left:10px}
+#ctip i{display:inline-block;width:9px;height:9px;border-radius:2px}
+table.dt{border-collapse:collapse;width:100%;font-size:12px;font-variant-numeric:tabular-nums}
+table.dt th,table.dt td{padding:4px 8px;border-bottom:1px solid #eee;text-align:right;white-space:nowrap}
+table.dt th{color:var(--text-2);font-weight:600;position:sticky;top:0;background:#fff}
+table.dt td:first-child,table.dt th:first-child{text-align:left}
+.tscroll{max-height:420px;overflow:auto}
+table.heat{border-collapse:separate;border-spacing:2px;font-size:11px;width:100%}
+table.heat td{text-align:center;padding:3px 0;border-radius:2px;font-variant-numeric:tabular-nums}
+table.heat th{font-weight:500;color:var(--text-2);font-size:11px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.kpi b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.kpi span{color:var(--text-2);font-size:12px}
+.kpi small{display:block;color:var(--text-2);font-size:11px;margin-top:2px}
+.ctlbar{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line);padding:8px 20px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.ctlbar .grp{display:flex;align-items:center;gap:6px}
+.ctlbar .grp > span{color:var(--text-2)}
+.ctlbar select{font:inherit;padding:3px 4px;border:1px solid var(--line);border-radius:4px}
+header.side{padding:12px 16px 8px;border-bottom:1px solid var(--line)}
+.sub{margin:0;color:var(--text-2);font-size:12px}
+section{padding:10px 16px 12px;border-bottom:1px solid var(--line)}
+h2{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-2);margin:0 0 8px;font-weight:600}
+h4.sh{font-size:12px;margin:10px 0 4px;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.stats div{background:var(--surface-2);border-radius:6px;padding:6px 8px}
+.stats b{display:block;font-size:16px;font-variant-numeric:tabular-nums}
+.stats span{font-size:11px;color:var(--text-2)}
+.row{display:flex;align-items:center;gap:8px;margin:5px 0}
+.row label.lbl{width:108px;flex:0 0 108px;color:var(--text-2)}
+.row select,.row input[type=number]{flex:1;min-width:0;font:inherit;padding:3px 4px;border:1px solid var(--line);border-radius:4px;background:#fff}
+.checks{display:flex;flex-wrap:wrap;gap:4px 12px;margin:4px 0}
+.checks label{display:flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}
+.sw{display:inline-block;width:10px;height:10px;border-radius:50%;border:1px solid rgba(0,0,0,.25)}
+.warn{background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:5px;padding:6px 8px;font-size:12px;margin:6px 0}
+.note{font-size:11.5px;color:var(--text-2);margin:4px 0}
+.layer{border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin:6px 0}
+.layer > label{font-weight:600;display:flex;gap:6px;align-items:center;cursor:pointer}
+.layer .opts{margin-top:4px}
+.layer.off .opts{display:none}
+button{font:inherit;padding:4px 10px;border:1px solid #c9c9c4;border-radius:5px;background:#fff;cursor:pointer;color:var(--text)}
+button:hover{background:var(--surface-2)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:5px;overflow:hidden;flex-wrap:wrap}
+.seg label{padding:3px 8px;cursor:pointer;border-right:1px solid var(--line);font-size:12px}
+.seg label:last-child{border-right:0}
+.seg input{display:none}
+.seg input:checked + span{font-weight:650;color:var(--accent)}
+#chart-title{display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:4px}
+#chart-title a{color:var(--accent);cursor:pointer}
+#status-hex{font-size:11.5px;color:var(--text-2);margin-top:4px;min-height:1em}
+.legend{background:rgba(255,255,255,.94);padding:8px 10px;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.25);font-size:11.5px;max-width:250px;line-height:1.35}
+.legend h4{margin:6px 0 3px;font-size:11.5px}
+.legend h4:first-child{margin-top:0}
+.legend .it{display:flex;align-items:center;gap:6px;margin:1px 0}
+.legend .bx{width:14px;height:10px;border:1px solid rgba(0,0,0,.2);flex:0 0 14px}
+.legend .grad{height:10px;border-radius:2px;background:linear-gradient(90deg,rgba(255,237,160,.2),#fed976,#fd8d3c,#e31a1c,#800026)}
+.leaflet-popup-content{font-size:12px;line-height:1.4;margin:10px 12px}
+.pop h4{margin:0 0 4px;font-size:13px}
+.pop table{border-collapse:collapse}
+.pop td{padding:1px 8px 1px 0;vertical-align:top}
+.pop td:first-child{color:var(--text-2)}
+.pop .more{margin-top:6px;border-top:1px solid #eee;padding-top:4px;max-height:120px;overflow:auto}
+#loading{position:fixed;inset:0;background:rgba(255,255,255,.94);display:flex;align-items:center;justify-content:center;font-size:15px;z-index:4000;flex-direction:column;gap:6px}
+.about{max-width:900px}
+.about li,.about p{font-size:13px;color:#333;margin:6px 0}
+.about h3{margin:18px 0 4px;font-size:14px}
+a.tablink{color:var(--accent);cursor:pointer}
+</style>
+</head>
+<body>
+<div id="topbar">
+  <h1>Queensland road crashes</h1>
+  <nav id="tabs">
+    <button data-tab="map" class="on">Map</button>
+    <button data-tab="trends">Trends</button>
+    <button data-tab="people">People</button>
+    <button data-tab="factors">Factors</button>
+    <button data-tab="vehicles">Vehicles &amp; restraints</button>
+    <button data-tab="about">About &amp; sources</button>
+  </nav>
+</div>
+<div id="views">
+
+<!-- ======================= MAP ======================= -->
+<div class="view on" id="view-map">
+<aside>
+  <header class="side"><p class="sub">Crash locations 2001–2025 (TMR via data.qld.gov.au) · ABS ASGS 2021 boundaries · TMR state-controlled roads. <a class="tablink" data-goto="about">Methods</a></p></header>
+  <div class="stats">
+    <div><b id="st-n">–</b><span>crashes</span></div>
+    <div><b id="st-f">–</b><span>people killed</span></div>
+    <div><b id="st-h">–</b><span>hospitalised</span></div>
+  </div>
+  <div id="slot-map-filters"></div>
+  <section>
+    <div id="chart-title"><span id="chart-name">Crashes per year, Queensland</span><a id="chart-clear" hidden>Back to Queensland</a></div>
+    <div class="chart" id="side-chart"></div>
+    <p class="note">Dark bars show the selected years. Other filters apply to all bars. Click an area on the map to see its trend.</p>
+  </section>
+  <section>
+    <h2>Area map</h2>
+    <div class="row"><label class="lbl" for="level">Geography</label><select id="level">
+      <option value="sa2">SA2 (546 areas)</option><option value="sa3">SA3 (82)</option><option value="sa4">SA4 (19)</option><option value="lga">LGA (78)</option><option value="preg">QPS police region (7)</option></select></div>
+    <div class="row"><label class="lbl">Show</label>
+      <span class="seg" id="amode">
+        <label><input type="radio" name="amode" value="value" checked><span>Values</span></label>
+        <label><input type="radio" name="amode" value="gi"><span>Gi* hotspots</span></label>
+        <label><input type="radio" name="amode" value="outline"><span>Outline</span></label>
+        <label><input type="radio" name="amode" value="none"><span>Off</span></label>
+      </span></div>
+    <div class="row"><label class="lbl" for="measure">Measure</label><select id="measure"></select></div>
+    <div class="row" id="aggunit-row" style="display:none"><label class="lbl" for="aggunit">Express as</label><select id="aggunit">
+      <option value="count">Count of crashes</option><option value="rate">Rate per 100,000 population (per year)</option><option value="pct">% of all crashes in region</option></select></div>
+    <label class="row" id="supp-row" style="display:none"><input type="checkbox" id="suppress" checked> Suppress rates where mean ERP &lt; 1,000</label>
+    <div class="warn" id="map-note" hidden></div>
+  </section>
+  <section>
+    <h2>Crash layers</h2>
+    <div class="layer" id="ly-points"><label><input type="checkbox" id="on-points" checked> Crash points</label>
+      <div class="opts note">Coloured by severity. Click a point for details; stacked crashes at one location are listed.</div></div>
+    <div class="layer off" id="ly-heat"><label><input type="checkbox" id="on-heat"> Heatmap (kernel density)</label>
+      <div class="opts">
+        <div class="row"><label class="lbl" for="heat-bw">Bandwidth (σ)</label><select id="heat-bw">
+          <option value="150">150 m</option><option value="300">300 m</option><option value="600" selected>600 m</option><option value="1500">1.5 km</option><option value="4000">4 km</option><option value="10000">10 km</option></select></div>
+        <div class="row"><label class="lbl" for="heat-w">Weight</label><select id="heat-w">
+          <option value="crash">Crashes</option><option value="cas">Casualties</option><option value="ksi">Killed + hospitalised</option></select></div>
+        <p class="note">Gaussian kernel. Colour is scaled to the densest part of the current view, so it is relative and not comparable across views.</p>
+      </div></div>
+    <div class="layer off" id="ly-hex"><label><input type="checkbox" id="on-hex"> Hex hotspots (Getis-Ord Gi*)</label>
+      <div class="opts">
+        <div class="row"><label class="lbl" for="hex-res">Cell size (H3)</label><select id="hex-res">
+          <option value="6">res 6 · 36 km²</option><option value="7">res 7 · 5.2 km²</option><option value="8" selected>res 8 · 0.74 km²</option><option value="9">res 9 · 0.11 km²</option></select></div>
+        <div class="row"><label class="lbl" for="hex-k">Neighbourhood</label><select id="hex-k">
+          <option value="1" selected>1 ring (7 cells)</option><option value="2">2 rings (19 cells)</option></select></div>
+        <div class="row"><label class="lbl" for="hex-area">Study area</label><select id="hex-area">
+          <option value="road" selected>Cells with ≥1 recorded crash</option><option value="land">All land cells</option></select></div>
+        <label class="row"><input type="checkbox" id="hex-ns"> Show non-significant cells</label>
+        <div class="row"><button class="primary" id="hex-run">Compute for current view</button></div>
+        <div id="status-hex"></div>
+      </div></div>
+    <h4 class="sh">Hotspot inference (area and hex)</h4>
+    <div class="row"><label class="lbl" for="gi-inf">Inference</label><select id="gi-inf">
+      <option value="perm" selected>Conditional permutation</option><option value="z">Analytical z (normal approx.)</option></select></div>
+    <label class="row"><input type="checkbox" id="gi-fdr" checked> Benjamini–Hochberg FDR correction</label>
+    <div class="layer" id="ly-roads"><label><input type="checkbox" id="on-roads" checked> State-controlled roads (TMR)</label></div>
+  </section>
+  <section>
+    <h2>Export</h2>
+    <div class="row"><button id="exp-area">Area table (CSV)</button><button id="exp-crash">Filtered crashes (CSV)</button></div>
+  </section>
+</aside>
+<div id="map"></div>
+</div>
+
+<!-- shared crash-level filters (moved between Map and Trends) -->
+<section id="filters">
+  <h2>Filters (crash records)</h2>
+  <div class="row"><label class="lbl" for="y0">Years</label>
+    <select id="y0"></select><span>to</span><select id="y1"></select></div>
+  <h4 class="sh">Severity</h4>
+  <div class="checks" id="sev"></div>
+  <div class="warn" id="pdo-warn" hidden>Property-damage-only crashes are only in the data to 2010, so counts, trends and hotspots that include them are not comparable across that break.</div>
+  <h4 class="sh">Road users involved <span class="note">(any selected)</span></h4>
+  <div class="checks" id="users"></div>
+  <div class="row"><label class="lbl" for="f-nature">Crash nature</label><select id="f-nature"></select></div>
+  <div class="row"><label class="lbl" for="f-ctype">Crash type</label><select id="f-ctype"></select></div>
+  <div class="row"><label class="lbl" for="f-speed">Speed limit</label><select id="f-speed"></select></div>
+  <div class="row"><label class="lbl" for="f-light">Lighting</label><select id="f-light"></select></div>
+  <div class="row"><label class="lbl" for="f-auth">Road authority</label><select id="f-auth"></select></div>
+  <div class="row"><label class="lbl" for="f-dow">Day</label><select id="f-dow">
+    <option value="all">All days</option><option value="wd">Weekdays (Mon–Fri)</option><option value="we">Weekends (Sat–Sun)</option></select></div>
+  <div class="row"><label class="lbl" for="f-hour">Time of day</label><select id="f-hour">
+    <option value="all">All hours</option><option value="day">06:00–17:59</option><option value="night">18:00–05:59</option></select></div>
+  <div class="row" style="justify-content:flex-end"><button id="reset">Reset filters</button></div>
+</section>
+
+<!-- ======================= TRENDS ======================= -->
+<div class="view" id="view-trends">
+<aside>
+  <section>
+    <h2>Trend settings</h2>
+    <div class="row"><label class="lbl" for="tr-geo">Area type</label><select id="tr-geo">
+      <option value="qld">Queensland</option><option value="preg">QPS police region</option><option value="sa4">SA4</option><option value="lga">LGA</option></select></div>
+    <div class="row" id="tr-area-row" style="display:none"><label class="lbl" for="tr-area">Area</label><select id="tr-area"></select></div>
+    <div class="row"><label class="lbl">Measure</label>
+      <span class="seg" id="tr-measure">
+        <label><input type="radio" name="trm" value="count" checked><span>Counts</span></label>
+        <label><input type="radio" name="trm" value="rate"><span>Rate per 100k</span></label>
+      </span></div>
+    <p class="note">Charts use the crash-level records and the filters below. The years filter sets the period shown.</p>
+  </section>
+  <div id="slot-trend-filters"></div>
+</aside>
+<main class="page"><div class="pagein">
+  <div class="pagehead"><h2 id="tr-title">Crash trends</h2><p id="tr-sub"></p></div>
+  <div class="kpis" id="tr-kpis"></div>
+  <div class="grid">
+    <div class="card"><h3>Crashes per year by severity</h3><p class="cap" id="cap-tsev"></p><div class="chart" id="c-tsev"></div><div class="cfoot"><span></span><a data-dl="tsev">Download data (CSV)</a></div></div>
+    <div class="card"><h3>Casualties per year by injury severity</h3><p class="cap" id="cap-tcas"></p><div class="chart" id="c-tcas"></div><div class="cfoot"><span>PDO crashes have no casualties.</span><a data-dl="tcas">Download data (CSV)</a></div></div>
+    <div class="card"><h3>People killed per year</h3><p class="cap" id="cap-tdeath"></p><div class="chart" id="c-tdeath"></div><div class="cfoot"><span>Band: 95% CI (Poisson)</span><a data-dl="tdeath">Download data (CSV)</a></div></div>
+    <div class="card" id="card-treg"><h3>Crashes per year by QPS police region</h3><p class="cap" id="cap-treg"></p><div class="chart" id="c-treg"></div><div class="cfoot"><span>Region as recorded on the crash</span><a data-dl="treg">Download data (CSV)</a></div></div>
+    <div class="card"><h3>Seasonality</h3><p class="cap" id="cap-tmonth"></p><div class="chart" id="c-tmonth"></div><div class="cfoot"><span></span><a data-dl="tmonth">Download data (CSV)</a></div></div>
+    <div class="card"><h3>Hour of day × day of week</h3><p class="cap" id="cap-thour"></p><div class="chart" id="c-thour"></div><div class="cfoot"><span></span><a data-dl="thour">Download data (CSV)</a></div></div>
+    <div class="card"><h3>Crash nature</h3><p class="cap" id="cap-tnat"></p><div class="chart" id="c-tnat"></div><div class="cfoot"><span></span><a data-dl="tnat">Download data (CSV)</a></div></div>
+    <div class="card"><h3>Speed limit at crash site</h3><p class="cap" id="cap-tspd"></p><div class="chart" id="c-tspd"></div><div class="cfoot"><span></span><a data-dl="tspd">Download data (CSV)</a></div></div>
+    <div class="card wide"><h3>Annual statistics</h3><p class="cap" id="cap-ttab"></p><div class="tscroll" id="c-ttab"></div><div class="cfoot"><span>Rates per 100,000 ERP with 95% CI (Wilson–Hilferty approximation to exact Poisson limits).</span><a data-dl="ttab">Download data (CSV)</a></div></div>
+  </div>
+</div></main>
+</div>
+
+<!-- shared control bar for aggregate-table tabs -->
+<div class="ctlbar" id="aggbar">
+  <div class="grp"><span>Years</span><select id="ag-y0"></select><span>to</span><select id="ag-y1"></select></div>
+  <div class="grp"><span>Region</span><select id="ag-reg"></select></div>
+  <div class="grp"><span>Severity</span><span class="checks" id="ag-sev" style="margin:0"></span></div>
+  <div class="grp"><span>Measure</span><span class="seg" id="ag-measure">
+    <label><input type="radio" name="agm" value="count" checked><span>Counts</span></label>
+    <label><input type="radio" name="agm" value="rate"><span>Rate per 100k</span></label>
+    <label><input type="radio" name="agm" value="pct"><span>% of crashes</span></label></span></div>
+</div>
+
+<!-- ======================= PEOPLE ======================= -->
+<div class="view" id="view-people">
+<main class="page"><div id="slot-agg-people"></div><div class="pagein">
+  <div class="pagehead"><h2>People: casualties and drivers</h2><p>From the aggregate <i>Road casualties</i> and <i>Driver demographics</i> tables (year × QPS police region × severity). These tables are not linked to individual crashes, so the Map filters don't apply here. Use the bar above. Age- and sex-specific rates use ABS ERP for Queensland and are only available when Region is "All Queensland".</p></div>
+  <div class="kpis" id="pe-kpis"></div>
+  <div class="grid">
+    <div class="card"><h3>Casualties by age group and sex</h3><p class="cap" id="cap-page"></p><div class="chart" id="c-page"></div><div class="cfoot"><span>Unknown age or sex excluded from this chart.</span><a data-dl="page">Download data (CSV)</a></div></div>
+    <div class="card"><h3>Casualties per year by age group</h3><p class="cap" id="cap-pagey"></p><div class="chart" id="c-pagey"></div><div class="cfoot"><span></span><a data-dl="pagey">Download data (CSV)</a></div></div>
+    <div class="card"><h3>Casualties per year by road user type</h3><p class="cap" id="cap-pru"></p><div class="chart" id="c-pru"></div><div class="cfoot"><span></span><a data-dl="pru">Download data (CSV)</a></div></div>
+    <div class="card"><h3>Crashes involving driver groups</h3><p class="cap" id="cap-pdrv"></p><div class="chart" id="c-pdrv"></div><div class="cfoot"><span>Groups overlap: one crash can involve several.</span><a data-dl="pdrv">Download data (CSV)</a></div></div>
+    <div class="card wide"><h3>Summary statistics: casualties by age group</h3><p class="cap" id="cap-ptab"></p><div class="tscroll" id="c-ptab"></div><div class="cfoot"><span>AAPC: average annual % change from log-linear Poisson regression with log(ERP) offset and quasi-Poisson standard errors.</span><a data-dl="ptab">Download data (CSV)</a></div></div>
+    <div class="card wide"><h3>Summary statistics: driver involvement</h3><p class="cap" id="cap-pdtab"></p><div class="tscroll" id="c-pdtab"></div><div class="cfoot"><span></span><a data-dl="pdtab">Download data (CSV)</a></div></div>
+  </div>
+</div></main>
+</div>
+
+<!-- ======================= FACTORS ======================= -->
+<div class="view" id="view-factors">
+<main class="page"><div id="slot-agg-factors"></div><div class="pagein">
+  <div class="pagehead"><h2>Contributing factors</h2><p>From the aggregate <i>Factors in road crashes</i> table: crashes involving drink driving, driver speed, a fatigued driver or a defective vehicle, as recorded by police. Factors overlap, and one crash can involve several.</p></div>
+  <div class="kpis" id="fa-kpis"></div>
+  <div class="grid">
+    <div class="card"><h3>Crashes involving each factor, per year</h3><p class="cap" id="cap-fy"></p><div class="chart" id="c-fy"></div><div class="cfoot"><span></span><a data-dl="fy">Download data (CSV)</a></div></div>
+    <div class="card"><h3>Share of crashes involving each factor, by crash severity</h3><p class="cap" id="cap-fsev"></p><div class="chart" id="c-fsev"></div><div class="cfoot"><span></span><a data-dl="fsev">Download data (CSV)</a></div></div>
+    <div class="card wide"><h3>By QPS police region</h3><p class="cap" id="cap-freg"></p><div class="chart" id="c-freg"></div><div class="cfoot"><span>Region rates use ERP summed over SA2s assigned to each region (approximate).</span><a data-dl="freg">Download data (CSV)</a></div></div>
+    <div class="card wide"><h3>Summary statistics</h3><p class="cap" id="cap-ftab"></p><div class="tscroll" id="c-ftab"></div><div class="cfoot"><span>AAPC: log-linear Poisson regression with log(ERP) offset, quasi-Poisson SEs.</span><a data-dl="ftab">Download data (CSV)</a></div></div>
+  </div>
+</div></main>
+</div>
+
+<!-- ======================= VEHICLES ======================= -->
+<div class="view" id="view-vehicles">
+<main class="page"><div id="slot-agg-vehicles"></div><div class="pagein">
+  <div class="pagehead"><h2>Vehicles and restraints</h2><p>From the aggregate <i>Vehicle types</i> and <i>Seatbelt restraints and helmet use</i> tables. For bicycles and pedestrians at crash level, use the Map or Trends filters (road users involved).</p></div>
+  <div class="kpis" id="ve-kpis"></div>
+  <div class="grid">
+    <div class="card"><h3>Crashes involving motorcycles, trucks and buses, per year</h3><p class="cap" id="cap-vy"></p><div class="chart" id="c-vy"></div><div class="cfoot"><span></span><a data-dl="vy">Download data (CSV)</a></div></div>
+    <div class="card"><h3>Share of crashes involving each vehicle type, by severity</h3><p class="cap" id="cap-vsev"></p><div class="chart" id="c-vsev"></div><div class="cfoot"><span></span><a data-dl="vsev">Download data (CSV)</a></div></div>
+    <div class="card"><h3>Seatbelt use: vehicle-occupant casualties</h3><p class="cap" id="cap-vbelt"></p><div class="chart" id="c-vbelt"></div><div class="cfoot"><span></span><a data-dl="vbelt">Download data (CSV)</a></div></div>
+    <div class="card"><h3>Helmet use: motorcyclist and bicyclist casualties</h3><p class="cap" id="cap-vhelm"></p><div class="chart" id="c-vhelm"></div><div class="cfoot"><span></span><a data-dl="vhelm">Download data (CSV)</a></div></div>
+    <div class="card wide"><h3>Unrestrained occupants, per year</h3><p class="cap" id="cap-vunr"></p><div class="chart" id="c-vunr"></div><div class="cfoot"><span>% of vehicle-occupant casualties with known restraint status who were unrestrained.</span><a data-dl="vunr">Download data (CSV)</a></div></div>
+    <div class="card wide"><h3>Summary statistics</h3><p class="cap" id="cap-vtab"></p><div class="tscroll" id="c-vtab"></div><div class="cfoot"><span>AAPC: log-linear Poisson regression with log(ERP) offset, quasi-Poisson SEs.</span><a data-dl="vtab">Download data (CSV)</a></div></div>
+  </div>
+</div></main>
+</div>
+
+<!-- ======================= ABOUT ======================= -->
+<div class="view" id="view-about">
+<main class="page"><div class="pagein about">
+  <div class="pagehead"><h2>About, data sources and methods</h2></div>
+  <h3>Data</h3>
+  <ul>
+    <li><b>Crash records:</b> Queensland Department of Transport and Main Roads, <i>Crash data from Queensland roads</i>, road crash locations resource (data.qld.gov.au, CC BY 4.0), pulled via the CKAN datastore API on 1 Dec 2026. The data covers January 2001 to December 2025 (the catalogue description still says June 2025). Property-damage-only crashes are included only to 2010. Of 423,080 records, <span id="m-nogeo"></span> have no usable coordinates and are excluded from the map and the crash-level trends.</li>
+    <li><b>Aggregate tables</b> (same dataset): Road casualties, Driver demographics, Seatbelt restraints and helmet use, Vehicle types, Factors in road crashes. Each is tabulated by year × QPS police region × severity and is not linked to crash records. "Unknown" region rows (2001–2012) are counted in Queensland totals only. Coverage check against the crash file: the Driver demographics and Factors tables match it exactly for every year. The <b>Vehicle types table only covers January–June 2025</b> (7,029 casualty crashes against 14,654) and is slightly short in 2023–2024, so vehicle series stop at 2024.</li>
+    <li><b>Boundaries:</b> ABS ASGS Edition 3 (2021) SA2 and LGA polygons from the ABS ArcGIS service, generalised for display. SA3 and SA4 are dissolved from SA2. Crashes were assigned to SA2 and LGA by point-in-polygon on less-generalised geometry, snapping to the nearest polygon within about 1 km.</li>
+    <li><b>QPS police regions:</b> No open GIS boundary file is published, so regions are approximated by assigning each SA2 to the region most often recorded on its crashes. <span id="m-match"></span> of crashes fall in the derived region matching the region recorded on the crash. Region populations are sums of the SA2 ERP.</li>
+    <li><b>Population:</b> ABS Estimated Resident Population via the ABS Data API: <i>ABS_ANNUAL_ERP_ASGS2021</i> (SA2–SA4), <i>ERP_LGA2025</i> (LGA) and <i>ERP_Q</i> (Queensland by single year of age and sex, 30 June), 2001–2025.</li>
+    <li><b>Roads:</b> Queensland Government spatial service <i>Transportation/StateRoadInformation</i>, layer "State controlled road". This is the GIS network behind TMR's state-controlled road and region maps.</li>
+    <li><b>Basemap:</b> © OpenStreetMap contributors. Alternative light basemap © CARTO.</li>
+  </ul>
+  <h3>Licence and disclaimer</h3>
+  <ul>
+    <li>This site was built by James Ogilvie from publicly available data. Crash data © State of Queensland (Department of Transport and Main Roads), CC BY 4.0. Boundaries and population © Australian Bureau of Statistics, CC BY 4.0. Road network © State of Queensland, CC BY 4.0. Use here does not imply endorsement by any data custodian.</li>
+    <li>Any errors in processing, analysis or presentation are mine, not the data custodians' or agencies'. The site is for research and public information. It is not an operational road-safety or emergency tool.</li>
+    <li>Content is licensed under CC BY 4.0 and code under the MIT licence. Report corrections via <a href="https://github.com/jmogil/qld-road-crashes/issues">GitHub Issues</a>.</li>
+  </ul>
+  <h3>Rates and trends</h3>
+  <ul>
+    <li>A rate is Σ events ÷ Σ annual ERP over the selected years × 100,000, which gives an average annual rate per 100,000 residents. Rates are population-based, not exposure-based: traffic volume and kilometres travelled are not accounted for.</li>
+    <li>95% CIs for rates use the Wilson–Hilferty approximation to exact Poisson limits (lower limit at <i>c</i>, upper at <i>c</i>+1), as set out in Breslow &amp; Day (1987), <i>Statistical Methods in Cancer Research, Vol. II</i>, IARC Sci. Publ. 82.</li>
+    <li>Average annual % change (AAPC) = 100·(e<sup>β</sup> − 1) from a log-linear Poisson regression of yearly counts on year with log(ERP) as offset. SEs are scaled by the Pearson dispersion, floored at 1 (quasi-Poisson). This is a single linear trend on the log scale, not a joinpoint model. If PDO crashes are included across 2010, the trend is meaningless.</li>
+  </ul>
+  <h3>Hotspots</h3>
+  <ul>
+    <li>Local Getis-Ord G<sub>i</sub>* with binary weights that include the focal unit (Getis &amp; Ord, 1992, <i>Geographical Analysis</i> 24(3):189–206; Ord &amp; Getis, 1995, <i>Geographical Analysis</i> 27(4):286–306). Areas use queen contiguity, and islands are linked to their nearest polygon. Hex cells use H3 grid rings. H3 average cell areas are 36.1, 5.16, 0.737 and 0.105 km² at resolutions 6–9 (h3geo.org).</li>
+    <li>Conditional permutation (Anselin, 1995, <i>Geographical Analysis</i> 27(2):93–115) gives one-sided pseudo p-values in the direction of the statistic, with a fixed seed so results are reproducible. It uses 9,999 draws when compute allows (all area levels and most hex views) and 999 otherwise. The smallest attainable pseudo p is 1/(draws + 1), which limits how many units can pass the FDR thresholds when there are many tests. Multiple testing uses Benjamini &amp; Hochberg (1995, <i>JRSS B</i> 57(1):289–300), as recommended for local statistics by Caldas de Castro &amp; Singer (2006, <i>Geographical Analysis</i> 38(2):180–208).</li>
+    <li>Caveats: Crash counts are sparse and skewed, so the analytical z is a poor approximation, and permutation is preferred. Hex Gi* is relative to the study area: the current view and the selected cell set. Edge cells have truncated neighbourhoods. Restricting to cells with ≥1 recorded crash is a road-network proxy that stops empty land and ocean making every urban cell "hot". With only 7 police regions, Gi* is not offered at that level.</li>
+  </ul>
+</div></main>
+</div>
+</div>
+<div id="ctip"></div>
+<div id="loading"><div>Loading crash records…</div><div class="note" id="load-note"></div></div>
+
+<script src="lib/leaflet.js"></script>
+<script src="lib/topojson-client.min.js"></script>
+<script src="lib/kdbush.min.js"></script>
+<script src="lib/h3-js.umd.js"></script>
+<script src="data/areas.js"></script>
+<script src="data/topo.js"></script>
+<script src="data/tables.js"></script>
+<script src="data/crashes.js"></script>
+<script>
+'use strict';
+const M = window.CRASH_META, A = window.AREAS, TOPO = window.TOPO, T = window.TABLES;
+const N = M.n, NY = 25, YEAR0 = 2001;
+const SEV = M.sev, SEV_COL = ['#a51d1e', '#e8590c', '#f2a600', '#ffd43b', '#8a8a8a'];
+const SEV_LINE = ['#8f1719', '#e8590c', '#e0a100', '#a8a8a8'];
+const CAT = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
+const SEQ = ['#cce3fd', '#9dc8f7', '#6aabf1', '#338ced', '#2370cd', '#1757ac', '#0e3d7e'];
+const GI_COL = { '-3': '#0f4a96', '-2': '#338ced', '-1': '#9dc8f7', '0': '#d9d9d9', '1': '#f6a5a5', '2': '#ec4647', '3': '#a51d1e' };
+const GI_LAB = { '3': 'Hot spot, 99%', '2': 'Hot spot, 95%', '1': 'Hot spot, 90%', '0': 'Not significant', '-1': 'Cold spot, 90%', '-2': 'Cold spot, 95%', '-3': 'Cold spot, 99%' };
+const USERS = [['Pedestrian', 8], ['Bicycle', 4], ['Motorcycle/moped', 1], ['Truck', 2], ['Bus', 16]];
+const LEVEL_PROP = { sa2: 'i', sa3: 'sa3', sa4: 'sa4', lga: 'i', preg: 'preg' };
+const LEVEL_NAME = { sa2: 'SA2', sa3: 'SA3', sa4: 'SA4', lga: 'LGA', preg: 'police region' };
+const REGS = T.regions.slice(0, 7);
+const YEARS = Array.from({ length: NY }, (_, i) => YEAR0 + i);
+const $ = id => document.getElementById(id);
+const fmt = v => v == null || !isFinite(v) ? '–' : v.toLocaleString('en-AU', { maximumFractionDigits: Math.abs(v) < 10 ? 1 : 0 });
+const fmt0 = v => v == null || !isFinite(v) ? '–' : Math.round(v).toLocaleString('en-AU');
+const fmt1 = v => v == null || !isFinite(v) ? '–' : v.toLocaleString('en-AU', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const fmt2 = v => v == null || !isFinite(v) ? '–' : v.toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pct = v => v == null || !isFinite(v) ? '–' : v === 0 ? '0%' : v.toFixed(v < 10 ? 1 : 0) + '%';
+
+let C, LON, LAT, MX, MY, KD;
+const mask = new Uint8Array(N), pass = new Uint8Array(N);
+const S = {
+  y0: 2001, y1: 2025, sev: new Set([0, 1, 2, 3]), users: 0,
+  f: { nature: -1, ctype: -1, speed: -1, light: -1, auth: -1 }, dow: 'all', hour: 'all',
+  level: 'sa2', amode: 'value', measure: 'count', aggUnit: 'rate', suppress: true, selArea: null,
+  heatBw: 600, heatW: 'crash', hexRes: 8, hexK: 1, hexArea: 'road', hexNs: false,
+  giPerm: true, giFdr: true, tab: 'map',
+};
+const TR = { geo: 'qld', area: 0, measure: 'count' };
+const TABLE_LAST = { vehicles: 2024 }; // Vehicle types table only has Jan–Jun for 2025
+const AG = { y0: 2001, y1: 2025, reg: -1, sev: new Set([0, 1, 2, 3]), measure: 'count' };
+const agg = { sa2: new Int32Array(A.sa2.code.length * NY), lga: new Int32Array(A.lga.code.length * NY), qld: new Int32Array(NY) };
+const DL = {};
+
+// ================================================================ decode
+async function decode() {
+  let bytes;
+  try { const r = await fetch('data:application/octet-stream;base64,' + window.CRASH_GZ); bytes = new Uint8Array(await r.arrayBuffer()); }
+  catch (e) { const s = atob(window.CRASH_GZ); bytes = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) bytes[i] = s.charCodeAt(i); }
+  window.CRASH_GZ = null;
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  const buf = await new Response(stream).arrayBuffer();
+  const TA = { i4: Int32Array, u1: Uint8Array, u2: Uint16Array, u4: Uint32Array };
+  C = {}; for (const c of M.cols) C[c.name] = new TA[c.type](buf, c.offset, N);
+  LON = new Float64Array(N); LAT = new Float64Array(N); MX = new Float64Array(N); MY = new Float64Array(N);
+  for (let i = 0; i < N; i++) {
+    const lo = C.lon[i] / 1e5, la = C.lat[i] / 1e5; LON[i] = lo; LAT[i] = la; MX[i] = (lo + 180) / 360;
+    const s = Math.sin(la * Math.PI / 180); MY[i] = 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI);
+  }
+  const ids = new Uint32Array(N); for (let i = 0; i < N; i++) ids[i] = i;
+  KD = new KDBush(ids, i => LON[i], i => LAT[i], 64, Float64Array);
+}
+const y2lat = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math.PI;
+
+// ================================================================ crash filters
+function applyFilters() {
+  const sevOK = new Uint8Array(5); S.sev.forEach(s => sevOK[s] = 1);
+  const um = S.users, f = S.f, dow = S.dow, hour = S.hour, y0 = S.y0 - 2000, y1 = S.y1 - 2000;
+  agg.sa2.fill(0); agg.lga.fill(0); agg.qld.fill(0);
+  let n = 0, fat = 0, hosp = 0;
+  const cs = C.sev, cu = C.units, cy = C.year, cd = C.dow, ch = C.hour, c2 = C.sa2, cl = C.lga;
+  for (let i = 0; i < N; i++) {
+    mask[i] = 0; pass[i] = 0;
+    if (!sevOK[cs[i]]) continue;
+    if (um && !(cu[i] & um)) continue;
+    if (f.nature >= 0 && C.nature[i] !== f.nature) continue;
+    if (f.ctype >= 0 && C.ctype[i] !== f.ctype) continue;
+    if (f.speed >= 0 && C.speed[i] !== f.speed) continue;
+    if (f.light >= 0 && C.light[i] !== f.light) continue;
+    if (f.auth >= 0 && C.auth[i] !== f.auth) continue;
+    if (dow === 'wd' && cd[i] > 4) continue;
+    if (dow === 'we' && (cd[i] < 5 || cd[i] > 6)) continue;
+    if (hour !== 'all') { const h = ch[i]; if (h === 255) continue; if ((hour === 'day') !== (h >= 6 && h < 18)) continue; }
+    pass[i] = 1;
+    const yi = cy[i] - 1; agg.qld[yi]++;
+    if (c2[i] !== 65535) agg.sa2[c2[i] * NY + yi]++;
+    if (cl[i] !== 255) agg.lga[cl[i] * NY + yi]++;
+    if (cy[i] < y0 || cy[i] > y1) continue;
+    mask[i] = 1; n++; fat += C.fat[i]; hosp += C.hosp[i];
+  }
+  $('st-n').textContent = n.toLocaleString('en-AU'); $('st-f').textContent = fat.toLocaleString('en-AU'); $('st-h').textContent = hosp.toLocaleString('en-AU');
+  $('pdo-warn').hidden = !S.sev.has(4);
+}
+function areaYearCounts(level) {
+  if (level === 'sa2') return agg.sa2;
+  if (level === 'lga') return agg.lga;
+  const out = new Int32Array(A[level].code.length * NY), map = A.sa2[level];
+  for (let a = 0; a < map.length; a++) { const t = map[a] * NY, s = a * NY; for (let y = 0; y < NY; y++) out[t + y] += agg.sa2[s + y]; }
+  return out;
+}
+
+// ================================================================ aggregate tables
+// flag tables: rows [y, reg, sev, bits, crashes, fat, hosp, med, minor]
+function aggRegionValues(table, bit, unit, y0, y1, sevSet) {
+  const v = new Float64Array(7), tot = new Float64Array(7);
+  y1 = Math.min(y1, TABLE_LAST[table] || 2025);
+  for (const r of T[table]) {
+    const yr = YEAR0 + r[0]; if (yr < y0 || yr > y1 || r[1] > 6 || !sevSet.has(r[2])) continue;
+    tot[r[1]] += r[4]; if (r[3] & (1 << bit)) v[r[1]] += r[4];
+  }
+  return Array.from(v, (c, k) => {
+    if (unit === 'pct') return tot[k] ? c / tot[k] * 100 : NaN;
+    if (unit === 'rate') { let e = 0; for (let y = y0; y <= y1; y++) e += A.preg.erp[k][y - YEAR0]; return c / e * 1e5; }
+    return c;
+  });
+}
+const AGG_MEASURES = [].concat(
+  T.factorFlags.map((n, k) => ['factors', k, 'Crashes involving ' + n.toLowerCase()]),
+  T.driverFlags.map((n, k) => ['drivers', k, 'Crashes involving ' + n.replace(/^(.)/, c => c.toLowerCase())]),
+  T.vehicleFlags.map((n, k) => ['vehicles', k, 'Crashes involving ' + n.toLowerCase()]));
+
+// ================================================================ statistics
+function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+function normCdf(z) {
+  const t = 1 / (1 + 0.2316419 * Math.abs(z)), d = 0.3989422804014327 * Math.exp(-z * z / 2);
+  const p = d * t * (0.319381530 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+  return z > 0 ? 1 - p : p;
+}
+function bhCut(p, a) { const s = Float64Array.from(p).sort(), n = s.length; for (let k = n - 1; k >= 0; k--) if (s[k] <= (k + 1) / n * a) return s[k]; return -1; }
+function giStar(x, nb, perm) {
+  const n = x.length; let sx = 0, sxx = 0;
+  for (let i = 0; i < n; i++) { sx += x[i]; sxx += x[i] * x[i]; }
+  const mean = sx / n, sd = Math.sqrt(Math.max(0, sxx / n - mean * mean));
+  const z = new Float64Array(n), p = new Float64Array(n).fill(1), cls = new Int8Array(n);
+  if (n < 3 || sd === 0) return { z, p, cls, n, perm };
+  let mSum = 0; for (let i = 0; i < n; i++) mSum += nb[i].length;
+  const P = mSum * 9999 <= 6e7 ? 9999 : 999, rand = rng(20261201), stamp = new Int32Array(n); let st = 0;
+  for (let i = 0; i < n; i++) {
+    const ns = nb[i], W = ns.length + 1; let sum = x[i];
+    for (let k = 0; k < ns.length; k++) sum += x[ns[k]];
+    const den = sd * Math.sqrt((n * W - W * W) / (n - 1));
+    z[i] = den > 0 ? (sum - mean * W) / den : 0;
+    if (!perm) { p[i] = 2 * (1 - normCdf(Math.abs(z[i]))); continue; }
+    const m = ns.length; if (m >= n - 1) { p[i] = 1; continue; }
+    let ge = 0, le = 0;
+    for (let r = 0; r < P; r++) {
+      st++; stamp[i] = st; let s = x[i];
+      for (let t = 0; t < m; t++) { let j; do { j = (rand() * n) | 0; } while (stamp[j] === st); stamp[j] = st; s += x[j]; }
+      if (s >= sum) ge++; if (s <= sum) le++;
+    }
+    p[i] = ((z[i] >= 0 ? ge : le) + 1) / (P + 1);
+  }
+  const cuts = [0.01, 0.05, 0.10].map(a => S.giFdr ? bhCut(p, a) : a);
+  for (let i = 0; i < n; i++) { const s = z[i] > 0 ? 1 : z[i] < 0 ? -1 : 0; cls[i] = p[i] <= cuts[0] ? 3 * s : p[i] <= cuts[1] ? 2 * s : p[i] <= cuts[2] ? s : 0; }
+  return { z, p, cls, n, perm, P };
+}
+// 95% CI for a Poisson count: Wilson–Hilferty approximation to exact limits (lower at c, upper at c+1)
+function poisCI(c) {
+  const z = 1.959964;
+  const lo = c <= 0 ? 0 : c * Math.pow(1 - 1 / (9 * c) - z / (3 * Math.sqrt(c)), 3);
+  const c1 = c + 1, hi = c1 * Math.pow(1 - 1 / (9 * c1) + z / (3 * Math.sqrt(c1)), 3);
+  return [lo, hi];
+}
+// log-linear Poisson trend with offset; quasi-Poisson SE (dispersion floored at 1)
+function poisTrend(y, off) {
+  const n = y.length; if (n < 3) return null;
+  let sy = 0, so = 0; for (let t = 0; t < n; t++) { sy += y[t]; so += off[t]; }
+  if (sy < 1 || !(so > 0)) return null;
+  let a = Math.log(sy / so), b = 0, s00, s01, s11;
+  for (let it = 0; it < 100; it++) {
+    s00 = s01 = s11 = 0; let g0 = 0, g1 = 0;
+    for (let t = 0; t < n; t++) { const mu = off[t] * Math.exp(a + b * t); s00 += mu; s01 += mu * t; s11 += mu * t * t; g0 += y[t] - mu; g1 += (y[t] - mu) * t; }
+    const det = s00 * s11 - s01 * s01, da = (s11 * g0 - s01 * g1) / det, db = (-s01 * g0 + s00 * g1) / det;
+    a += da; b += db; if (Math.abs(da) + Math.abs(db) < 1e-12) break;
+  }
+  let chi = 0; s00 = s01 = s11 = 0;
+  for (let t = 0; t < n; t++) { const mu = off[t] * Math.exp(a + b * t); s00 += mu; s01 += mu * t; s11 += mu * t * t; chi += (y[t] - mu) ** 2 / mu; }
+  const phi = Math.max(1, chi / (n - 2)), se = Math.sqrt(phi * s00 / (s00 * s11 - s01 * s01));
+  return { aapc: 100 * (Math.exp(b) - 1), lo: 100 * (Math.exp(b - 1.96 * se) - 1), hi: 100 * (Math.exp(b + 1.96 * se) - 1), phi };
+}
+const f1s = v => (Math.abs(v) < 0.05 ? 0 : v).toFixed(1);
+const aapcTxt = r => r ? `${r.aapc >= 0.05 ? '+' : ''}${f1s(r.aapc)}% (${f1s(r.lo)} to ${f1s(r.hi)})` : '–';
+
+// ================================================================ chart toolkit
+const tip = $('ctip');
+function showTip(ev, html) {
+  tip.innerHTML = html; tip.style.display = 'block';
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + w > window.innerWidth - 8) x = ev.clientX - w - 14;
+  if (y + h > window.innerHeight - 8) y = ev.clientY - h - 14;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+}
+const hideTip = () => tip.style.display = 'none';
+function niceStep(x) { if (!(x > 0)) return 1; const p = Math.pow(10, Math.floor(Math.log10(x))), f = x / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; }
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+function legendHTML(items, sq) { return `<div class="lgd">${items.map(s => `<span><i class="${sq ? 'sq' : ''}" style="background:${s.color}"></i>${esc(s.name)}</span>`).join('')}</div>`; }
+function tipRows(rows) { return rows.map(r => `<div class="r"><span><i style="background:${r.color}"></i> ${esc(r.name)}</span><b>${r.val}</b></div>`).join(''); }
+
+// line chart: o = {x:[labels], series:[{name,color,values,band:[[lo,hi]...]}], fmt, height}
+function lineChart(el, o) {
+  const W = Math.max(300, el.clientWidth), H = o.height || 250, n = o.x.length, ns = o.series.length;
+  const lab = ns <= 4 && ns > 1;
+  const ml = 54, mr = lab ? 124 : 14, mt = 10, mb = 24, pw = W - ml - mr, ph = H - mt - mb;
+  let max = 0;
+  o.series.forEach(s => { s.values.forEach(v => { if (isFinite(v)) max = Math.max(max, v); }); (s.band || []).forEach(b => { if (b && isFinite(b[1])) max = Math.max(max, b[1]); }); });
+  const step = niceStep((max || 1) / 4), top = Math.ceil((max || 1) / step) * step;
+  const X = i => ml + (n === 1 ? pw / 2 : i / (n - 1) * pw), Y = v => mt + ph - v / top * ph, f = o.fmt || fmt;
+  let s = `<svg width="${W}" height="${H}" role="img" aria-label="${esc(o.label || 'line chart')}">`;
+  const af = step < 1 && (f === fmt0 || f === fmt) ? (v => v.toLocaleString('en-AU', { maximumFractionDigits: 2 })) : f;
+  for (let v = 0; v <= top + 1e-9; v += step) s += `<line x1="${ml}" x2="${ml + pw}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ececec"/><text x="${ml - 6}" y="${Y(v) + 3.5}" font-size="10.5" text-anchor="end" fill="#666">${af(v)}</text>`;
+  const every = n > 16 ? 5 : n > 8 ? 2 : 1;
+  const numX = typeof o.x[0] === 'number';
+  o.x.forEach((lbl, i) => { if (numX && n > 8 ? lbl % (n > 16 ? 5 : 2) === 0 : (i % every === 0 || i === n - 1 && n <= 16)) s += `<text x="${X(i)}" y="${H - 6}" font-size="10.5" text-anchor="middle" fill="#666">${lbl}</text>`; });
+  o.series.forEach(sr => {
+    if (sr.band) {
+      const up = [], dn = [];
+      sr.band.forEach((b, i) => { if (b && isFinite(b[0]) && isFinite(b[1])) { up.push(`${X(i)},${Y(b[1])}`); dn.unshift(`${X(i)},${Y(b[0])}`); } });
+      if (up.length) s += `<polygon points="${up.concat(dn).join(' ')}" fill="${sr.color}" opacity="0.16"/>`;
+    }
+  });
+  o.series.forEach(sr => {
+    let d = '', pen = false;
+    sr.values.forEach((v, i) => { if (isFinite(v)) { d += `${pen ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`; pen = true; } else pen = false; });
+    s += `<path d="${d}" fill="none" stroke="${sr.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    if (n <= 12) sr.values.forEach((v, i) => { if (isFinite(v)) s += `<circle cx="${X(i)}" cy="${Y(v)}" r="3.5" fill="${sr.color}" stroke="#fff" stroke-width="1.5"/>`; });
+  });
+  if (lab) {
+    const ends = o.series.map(sr => { let i = sr.values.length - 1; while (i >= 0 && !isFinite(sr.values[i])) i--; return { sr, y: i >= 0 ? Y(sr.values[i]) : null }; }).filter(e => e.y != null).sort((a, b) => a.y - b.y);
+    for (let k = 1; k < ends.length; k++) if (ends[k].y - ends[k - 1].y < 13) ends[k].y = ends[k - 1].y + 13;
+    const yMax = mt + ph + 4; for (let k = ends.length - 1; k >= 0; k--) { const lim = k === ends.length - 1 ? yMax : ends[k + 1].y - 13; if (ends[k].y > lim) ends[k].y = lim; }
+    ends.forEach(e => { s += `<circle cx="${ml + pw + 8}" cy="${e.y}" r="3.5" fill="${e.sr.color}"/><text x="${ml + pw + 15}" y="${e.y + 3.5}" font-size="11" fill="#333">${esc(e.sr.name.length > 17 ? e.sr.name.slice(0, 16) + '…' : e.sr.name)}</text>`; });
+  }
+  s += `<line class="xh" x1="0" x2="0" y1="${mt}" y2="${mt + ph}" stroke="#191919" stroke-width="1" opacity="0"/>`;
+  s += `<rect class="ov" x="${ml - 6}" y="${mt}" width="${pw + 12}" height="${ph}" fill="transparent"/></svg>`;
+  el.innerHTML = (ns > 1 ? legendHTML(o.series) : '') + s;
+  const svg = el.querySelector('svg'), xh = svg.querySelector('.xh'), ov = svg.querySelector('.ov');
+  ov.addEventListener('mousemove', ev => {
+    const r = svg.getBoundingClientRect(), mx = ev.clientX - r.left;
+    const i = Math.max(0, Math.min(n - 1, Math.round((mx - ml) / pw * (n - 1))));
+    xh.setAttribute('x1', X(i)); xh.setAttribute('x2', X(i)); xh.setAttribute('opacity', 0.35);
+    const rows = o.series.map(sr => ({ name: sr.name, color: sr.color, v: sr.values[i], b: sr.band && sr.band[i] }))
+      .sort((a, b) => (isFinite(b.v) ? b.v : -1) - (isFinite(a.v) ? a.v : -1))
+      .map(r => ({ name: r.name, color: r.color, val: f(r.v) + (r.b ? ` <span style="opacity:.7;font-weight:400">(${f(r.b[0])}–${f(r.b[1])})</span>` : '') }));
+    showTip(ev, `<b>${o.x[i]}</b>${o.unit ? ` · ${o.unit}` : ''}${tipRows(rows)}`);
+  });
+  ov.addEventListener('mouseleave', () => { xh.setAttribute('opacity', 0); hideTip(); });
+}
+// grouped vertical bars: o = {cats, series:[{name,color,values}], fmt, height}
+function barChart(el, o) {
+  const W = Math.max(300, el.clientWidth), H = o.height || 240, nc = o.cats.length, ns = o.series.length;
+  const ml = 54, mr = 8, mt = 10, mb = 34, pw = W - ml - mr, ph = H - mt - mb;
+  let max = 0; o.series.forEach(s => s.values.forEach(v => { if (isFinite(v)) max = Math.max(max, v); }));
+  const step = niceStep((max || 1) / 4), top = Math.ceil((max || 1) / step) * step, f = o.fmt || fmt;
+  const Y = v => mt + ph - v / top * ph, gw = pw / nc, inner = gw * (ns > 1 ? 0.82 : 0.7), bw = Math.max(2, (inner - (ns - 1) * 2) / ns);
+  let s = `<svg width="${W}" height="${H}" role="img" aria-label="${esc(o.label || 'bar chart')}">`;
+  const af = step < 1 && (f === fmt0 || f === fmt) ? (v => v.toLocaleString('en-AU', { maximumFractionDigits: 2 })) : f;
+  for (let v = 0; v <= top + 1e-9; v += step) s += `<line x1="${ml}" x2="${ml + pw}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ececec"/><text x="${ml - 6}" y="${Y(v) + 3.5}" font-size="10.5" text-anchor="end" fill="#666">${af(v)}</text>`;
+  const bars = [];
+  o.cats.forEach((c, ci) => {
+    const gx = ml + ci * gw + (gw - inner) / 2;
+    o.series.forEach((sr, si) => {
+      const v = sr.values[ci]; if (!isFinite(v)) return;
+      const x = gx + si * (bw + 2), y = Y(v), h = mt + ph - y, r = Math.min(3, bw / 2, h);
+      s += `<path d="M${x},${mt + ph}V${y + r}Q${x},${y} ${x + r},${y}H${x + bw - r}Q${x + bw},${y} ${x + bw},${y + r}V${mt + ph}Z" fill="${sr.color}"/>`;
+      bars.push({ x, w: bw, ci, si });
+    });
+    const words = String(c).split(' '); let l1 = '', l2 = '';
+    for (const w of words) { if ((l1 + ' ' + w).trim().length <= Math.max(6, gw / 6.2) && !l2) l1 = (l1 + ' ' + w).trim(); else l2 = (l2 + ' ' + w).trim(); }
+    s += `<text x="${ml + ci * gw + gw / 2}" y="${mt + ph + 13}" font-size="10.5" text-anchor="middle" fill="#555">${esc(l1)}${l2 ? `<tspan x="${ml + ci * gw + gw / 2}" dy="12">${esc(l2.length > 16 ? l2.slice(0, 15) + '…' : l2)}</tspan>` : ''}</text>`;
+  });
+  o.cats.forEach((c, ci) => s += `<rect data-c="${ci}" x="${ml + ci * gw}" y="${mt}" width="${gw}" height="${ph}" fill="transparent"/>`);
+  s += '</svg>';
+  el.innerHTML = (ns > 1 ? legendHTML(o.series, true) : '') + s;
+  el.querySelectorAll('rect[data-c]').forEach(r => {
+    r.addEventListener('mousemove', ev => { const ci = +r.dataset.c; showTip(ev, `<b>${esc(o.cats[ci])}</b>${o.unit ? ` · ${o.unit}` : ''}${tipRows(o.series.map(sr => ({ name: sr.name, color: sr.color, val: f(sr.values[ci]) })))}`); });
+    r.addEventListener('mouseleave', hideTip);
+  });
+}
+// horizontal single-series bars: o = {cats, values, color, fmt}
+function hbarChart(el, o) {
+  const W = Math.max(300, el.clientWidth), rowH = 20, lw = Math.min(190, W * 0.38), H = o.cats.length * rowH + 6, pw = W - lw - 60;
+  const max = Math.max(1e-9, ...o.values.filter(isFinite)), f = o.fmt || fmt;
+  let s = `<svg width="${W}" height="${H}" role="img" aria-label="${esc(o.label || 'bar chart')}">`;
+  o.cats.forEach((c, i) => {
+    const y = 3 + i * rowH, w = Math.max(0, o.values[i] / max * pw);
+    s += `<text x="${lw - 6}" y="${y + 13}" font-size="11" text-anchor="end" fill="#333">${esc(c.length > 30 ? c.slice(0, 29) + '…' : c)}</text>`;
+    s += `<path d="M${lw},${y + 2}H${lw + w - Math.min(3, w)}Q${lw + w},${y + 2} ${lw + w},${y + 2 + Math.min(3, w)}V${y + rowH - 4 - Math.min(3, w)}Q${lw + w},${y + rowH - 4} ${lw + w - Math.min(3, w)},${y + rowH - 4}H${lw}Z" fill="${o.color || CAT[0]}"/>`;
+    s += `<text x="${lw + w + 5}" y="${y + 13}" font-size="11" fill="#333">${f(o.values[i])}</text>`;
+    s += `<rect data-i="${i}" x="0" y="${y}" width="${W}" height="${rowH}" fill="transparent"/>`;
+  });
+  el.innerHTML = s + '</svg>';
+  el.querySelectorAll('rect[data-i]').forEach(r => { r.addEventListener('mousemove', ev => { const i = +r.dataset.i; showTip(ev, `<b>${esc(o.cats[i])}</b><br>${f(o.values[i])}${o.extra ? ' · ' + o.extra(i) : ''}`); }); r.addEventListener('mouseleave', hideTip); });
+}
+// 100% stacked horizontal bars: o = {rows, segs:[{name,color}], values: rows x segs}
+function stackChart(el, o) {
+  const W = Math.max(300, el.clientWidth), rowH = 26, lw = Math.min(170, W * 0.32), pw = W - lw - 10, H = o.rows.length * rowH + 4;
+  let s = `<svg width="${W}" height="${H}" role="img" aria-label="${esc(o.label || 'stacked bar chart')}">`;
+  o.rows.forEach((rname, ri) => {
+    const vals = o.values[ri], tot = vals.reduce((a, b) => a + b, 0), y = 2 + ri * rowH;
+    s += `<text x="${lw - 6}" y="${y + 15}" font-size="11" text-anchor="end" fill="#333">${esc(rname)}</text>`;
+    let x = lw;
+    vals.forEach((v, si) => {
+      const w = tot ? v / tot * pw : 0; if (w <= 0) return;
+      s += `<rect x="${x}" y="${y + 3}" width="${Math.max(0, w - 2)}" height="${rowH - 8}" rx="2" fill="${o.segs[si].color}"/>`;
+      if (w > 34) s += `<text x="${x + 4}" y="${y + 16}" font-size="10.5" fill="${['#257de0', '#6a4ce2', '#008a17'].includes(o.segs[si].color) ? '#fff' : '#191919'}">${(v / tot * 100).toFixed(0)}%</text>`;
+      x += w;
+    });
+    s += `<rect data-r="${ri}" x="0" y="${y}" width="${W}" height="${rowH}" fill="transparent"/>`;
+  });
+  el.innerHTML = legendHTML(o.segs, true) + s + '</svg>';
+  el.querySelectorAll('rect[data-r]').forEach(r => {
+    r.addEventListener('mousemove', ev => {
+      const ri = +r.dataset.r, vals = o.values[ri], tot = vals.reduce((a, b) => a + b, 0);
+      showTip(ev, `<b>${esc(o.rows[ri])}</b> · n = ${fmt0(tot)}${tipRows(o.segs.map((sg, si) => ({ name: sg.name, color: sg.color, val: `${fmt0(vals[si])} (${tot ? (vals[si] / tot * 100).toFixed(1) : 0}%)` })))}`);
+    });
+    r.addEventListener('mouseleave', hideTip);
+  });
+}
+function heatTable(el, rows, cols, vals, f) {
+  let max = 0; vals.forEach(r => r.forEach(v => max = Math.max(max, v)));
+  let h = `<table class="heat"><tr><th></th>${cols.map(c => `<th>${c}</th>`).join('')}</tr>`;
+  rows.forEach((rn, i) => {
+    h += `<tr><th style="text-align:right;padding-right:4px">${rn}</th>`;
+    vals[i].forEach((v, j) => {
+      const t = max ? v / max : 0, k = Math.min(SEQ.length - 1, Math.floor(t * SEQ.length));
+      h += `<td title="${rn} ${cols[j]}:00 · ${f(v)}" style="background:${t > 0 ? SEQ[k] : '#f4f4f4'};color:${k >= 4 ? '#fff' : '#191919'}">${max > 0 && t > 0.5 ? '' : ''}</td>`;
+    });
+    h += '</tr>';
+  });
+  el.innerHTML = h + `</table><div class="lgd" style="margin-top:6px"><span>Low</span>${SEQ.map(c => `<i class="sq" style="background:${c}"></i>`).join('')}<span>High (max ${f(max)})</span></div>`;
+}
+function dataTable(el, cols, rows) {
+  el.innerHTML = `<table class="dt"><thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(v => `<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+function setDL(key, name, header, rows) { DL[key] = { name, csv: [header.join(','), ...rows.map(r => r.map(v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(','))].join('\n') }; }
+function download(name, text) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+document.addEventListener('click', e => { const k = e.target.dataset && e.target.dataset.dl; if (k && DL[k]) download(DL[k].name, DL[k].csv); const g = e.target.dataset && e.target.dataset.goto; if (g) setTab(g); });
+function kpis(el, items) { el.innerHTML = items.map(k => `<div class="kpi"><b>${k.v}</b><span>${k.l}</span>${k.s ? `<small>${k.s}</small>` : ''}</div>`).join(''); }
+
+// ================================================================ MAP
+const map = L.map('map', { zoomSnap: 0.5 });
+const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' });
+const positron = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', { maxZoom: 19, subdomains: 'abcd', attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>' });
+const hot = L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, tiles HOT / OSM France' });
+osm.addTo(map);
+L.control.layers({ 'OpenStreetMap': osm, 'OSM light (CARTO Positron)': positron, 'OSM Humanitarian': hot }, null, { position: 'topright' }).addTo(map);
+L.control.scale({ imperial: false }).addTo(map);
+map.fitBounds([[-29.2, 137.9], [-10.0, 153.6]]);
+[['areaPane', 350], ['hexPane', 380], ['roadsPane', 390], ['heatPane', 400], ['pointsPane', 420]].forEach(([n, z]) => { map.createPane(n).style.zIndex = z; });
+map.getPane('heatPane').style.pointerEvents = 'none';
+map.getPane('pointsPane').style.pointerEvents = 'none';
+
+const areaFC = {};
+const areaFeatures = level => areaFC[level] || (areaFC[level] = topojson.feature(TOPO, TOPO.objects[level]));
+let areaLayer = null, AD = null, areaGi = null, areaBreaks = [], areaVals = [];
+const isAggMeasure = () => S.measure.startsWith('agg:');
+function measureLabel() {
+  if (isAggMeasure()) { const m = AGG_MEASURES[+S.measure.slice(4)]; return m[2] + (S.aggUnit === 'rate' ? ' per 100,000 population per year' : S.aggUnit === 'pct' ? ' (% of crashes)' : ''); }
+  return S.measure === 'rate' ? 'Crashes per 100,000 residents per year' : 'Crashes';
+}
+function areaData(level) {
+  const L_ = A[level], na = L_.code.length, yc = areaYearCounts(level), a0 = S.y0 - YEAR0, a1 = S.y1 - YEAR0, ny = a1 - a0 + 1;
+  const count = new Float64Array(na), erp = new Float64Array(na), rate = new Float64Array(na), supp = new Uint8Array(na);
+  for (let a = 0; a < na; a++) {
+    let c = 0, e = 0, ok = true;
+    for (let y = a0; y <= a1; y++) { c += yc[a * NY + y]; const p = L_.erp[a][y]; if (p == null) ok = false; else e += p; }
+    count[a] = c; erp[a] = ok ? e / ny : NaN; rate[a] = ok && e > 0 ? c / e * 1e5 : NaN;
+    supp[a] = !ok || e <= 0 || (S.suppress && e / ny < 1000) ? 1 : 0;
+  }
+  return { count, erp, rate, supp, yc, na };
+}
+function quantileBreaks(vals) {
+  const v = vals.filter(x => x > 0 && isFinite(x)).sort((a, b) => a - b); if (!v.length) return [];
+  const K = v.length <= 10 ? 4 : v.length <= 25 ? 5 : SEQ.length;
+  const br = []; for (let k = 1; k < K; k++) br.push(v[Math.min(v.length - 1, Math.floor(k / K * v.length))]);
+  return [...new Set(br)];
+}
+const seqIdx = k => areaBreaks.length ? Math.round(k * (SEQ.length - 1) / areaBreaks.length) : SEQ.length - 1;
+function classColor(v) { let k = 0; while (k < areaBreaks.length && v > areaBreaks[k]) k++; return SEQ[seqIdx(k)]; }
+function computeAreas() {
+  if (S.level !== 'preg' && isAggMeasure()) { S.measure = 'count'; buildMeasureSelect(); }
+  AD = areaData(S.level);
+  if (isAggMeasure()) { const m = AGG_MEASURES[+S.measure.slice(4)]; areaVals = aggRegionValues(m[0], m[1], S.aggUnit, S.y0, S.y1, S.sev); }
+  else areaVals = Array.from({ length: AD.na }, (_, k) => S.measure === 'rate' ? (AD.supp[k] ? NaN : AD.rate[k]) : AD.count[k]);
+  areaBreaks = quantileBreaks(areaVals);
+  areaGi = null;
+  const note = [];
+  if (S.amode === 'gi' && S.level === 'preg') note.push('Gi* is not computed for the 7 police regions (too few units). Showing values instead.');
+  if (isAggMeasure()) note.push('Aggregate-table measure: only the Years and Severity filters apply. Values use the police region recorded in the TMR tables.' + (AGG_MEASURES[+S.measure.slice(4)][0] === 'vehicles' && S.y1 === 2025 ? ' The Vehicle types table only has January–June 2025, so 2025 is excluded.' : ''));
+  $('map-note').hidden = !note.length; $('map-note').textContent = note.join(' ');
+  if (S.amode === 'gi' && S.level !== 'preg') {
+    const adj = A[S.level].adj, valid = new Uint8Array(AD.na), idx = [], pos = new Int32Array(AD.na).fill(-1);
+    for (let k = 0; k < AD.na; k++) if (isFinite(areaVals[k])) { valid[k] = 1; pos[k] = idx.length; idx.push(k); }
+    const g = giStar(Float64Array.from(idx, k => areaVals[k]), idx.map(k => adj[k].filter(j => valid[j]).map(j => pos[j])), S.giPerm);
+    const z = new Float64Array(AD.na).fill(NaN), p = new Float64Array(AD.na).fill(NaN), cls = new Int8Array(AD.na);
+    idx.forEach((k, t) => { z[k] = g.z[t]; p[k] = g.p[t]; cls[k] = g.cls[t]; });
+    areaGi = { z, p, cls, valid, P: g.P };
+  }
+}
+const effMode = () => S.amode === 'gi' && S.level === 'preg' ? 'value' : S.amode;
+function areaStyle(f) {
+  const k = f.properties[LEVEL_PROP[S.level]], mode = effMode();
+  const base = { weight: S.level === 'sa2' ? 0.6 : S.level === 'preg' ? 1.6 : 1, color: '#3d3d3d', opacity: 0.6, fillOpacity: 0 };
+  if (mode === 'outline') return base;
+  if (mode === 'gi') { const c = areaGi ? areaGi.cls[k] : 0, ok = areaGi && areaGi.valid[k]; return { ...base, fillColor: ok ? GI_COL[c] : '#fff', fillOpacity: !ok ? 0.35 : c ? 0.72 : 0.18, dashArray: ok ? null : '2 3' }; }
+  const v = areaVals[k];
+  if (!isFinite(v)) return { ...base, fillColor: '#fff', fillOpacity: 0.45, dashArray: '2 3' };
+  if (v === 0) return { ...base, fillColor: '#f2f2f2', fillOpacity: 0.35 };
+  return { ...base, fillColor: classColor(v), fillOpacity: 0.62 };
+}
+function drawAreas() {
+  if (areaLayer) { map.removeLayer(areaLayer); areaLayer = null; }
+  if (S.amode === 'none') return;
+  areaLayer = L.geoJSON(areaFeatures(S.level), {
+    pane: 'areaPane', style: areaStyle,
+    onEachFeature: (f, l) => {
+      l.on('mouseover', e => e.target.setStyle({ weight: 2.5, color: '#111', opacity: 0.9 }));
+      l.on('mouseout', e => areaLayer && areaLayer.resetStyle(e.target));
+      l.on('click', e => { L.DomEvent.stopPropagation(e); onMapClick(e.latlng, f); });
+      l.bindTooltip(() => areaTooltip(f), { sticky: true, direction: 'top', opacity: 0.95 });
+    }
+  }).addTo(map);
+}
+function valueText(k) {
+  const v = areaVals[k];
+  if (isAggMeasure()) return S.aggUnit === 'pct' ? pct(v) + ' of crashes' : S.aggUnit === 'rate' ? fmt1(v) + ' per 100k per year' : fmt0(v) + ' crashes';
+  if (S.measure === 'rate') return isFinite(v) ? fmt1(v) + ' per 100k per year' : 'Rate suppressed (small population)';
+  return fmt0(v) + ' crashes';
+}
+function areaTooltip(f) {
+  const k = f.properties[LEVEL_PROP[S.level]];
+  let s = `<b>${A[S.level].name[k]}</b><br>`;
+  if (effMode() === 'gi' && areaGi) s += areaGi.valid[k] ? `${GI_LAB[areaGi.cls[k]]} · Gi* z = ${areaGi.z[k].toFixed(2)}` : 'Excluded (rate suppressed)';
+  else s += valueText(k);
+  return s;
+}
+function areaPopup(k) {
+  const L_ = A[S.level];
+  let rows = `<tr><td>Code</td><td>${L_.code[k]}</td></tr><tr><td>Crashes ${S.y0}–${S.y1}</td><td>${fmt0(AD.count[k])}</td></tr>
+    <tr><td>Mean ERP</td><td>${fmt0(AD.erp[k])}</td></tr><tr><td>Rate /100k/yr</td><td>${AD.supp[k] && S.suppress ? 'suppressed' : fmt1(AD.rate[k])}</td></tr><tr><td>Area</td><td>${fmt0(L_.sqkm[k])} km²</td></tr>`;
+  if (isAggMeasure()) rows += `<tr><td>${AGG_MEASURES[+S.measure.slice(4)][2]}</td><td>${valueText(k)}</td></tr>`;
+  if (areaGi && areaGi.valid[k]) rows += `<tr><td>Gi*</td><td>z = ${areaGi.z[k].toFixed(2)}, p = ${areaGi.p[k] < 0.001 ? '&lt;0.001' : areaGi.p[k].toFixed(3)}<br>${GI_LAB[areaGi.cls[k]]}</td></tr>`;
+  return `<div class="pop"><h4>${L_.name[k]} <span class="note">${LEVEL_NAME[S.level]}</span></h4><table>${rows}</table></div>`;
+}
+function buildMeasureSelect() {
+  const sel = $('measure'), pr = S.level === 'preg';
+  sel.innerHTML = `<option value="count">Crash count</option><option value="rate">Crash rate per 100,000 population (per year)</option>` +
+    `<optgroup label="${pr ? 'Aggregate tables (police region)' : 'Aggregate tables: choose QPS police region'}">` +
+    AGG_MEASURES.map((m, i) => `<option value="agg:${i}" ${pr ? '' : 'disabled'}>${m[2]}</option>`).join('') + '</optgroup>';
+  sel.value = S.measure;
+  $('aggunit-row').style.display = isAggMeasure() ? 'flex' : 'none';
+  $('supp-row').style.display = S.measure === 'rate' ? 'flex' : 'none';
+}
+
+// ---------- points
+const radiusFor = z => z < 8 ? 1.3 : z < 10 ? 1.8 : z < 12 ? 2.5 : z < 14 ? 3.4 : z < 16 ? 4.5 : 6;
+const PointLayer = L.GridLayer.extend({
+  createTile(coords) {
+    const tile = document.createElement('canvas'), dpr = Math.min(2, window.devicePixelRatio || 1);
+    tile.width = tile.height = 256 * dpr;
+    const ctx = tile.getContext('2d'); ctx.scale(dpr, dpr);
+    const z = coords.z, scale = 256 * Math.pow(2, z), ox = coords.x * 256, oy = coords.y * 256, r = radiusFor(z), pad = r + 2;
+    const ids = KD.range((ox - pad) / scale * 360 - 180, y2lat((oy + 256 + pad) / scale), (ox + 256 + pad) / scale * 360 - 180, y2lat((oy - pad) / scale));
+    const by = [[], [], [], [], []];
+    for (const id of ids) if (mask[id]) by[C.sev[id]].push(id);
+    for (let sv = 4; sv >= 0; sv--) {
+      const list = by[sv]; if (!list.length) continue;
+      ctx.fillStyle = SEV_COL[sv];
+      if (r < 2.4) { for (const id of list) ctx.fillRect(MX[id] * scale - ox - r, MY[id] * scale - oy - r, 2 * r, 2 * r); }
+      else {
+        ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = r > 4 ? 1.2 : 0.8; ctx.beginPath();
+        for (const id of list) { const x = MX[id] * scale - ox, y = MY[id] * scale - oy; ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 2 * Math.PI); }
+        ctx.fill(); ctx.stroke();
+      }
+    }
+    return tile;
+  }
+});
+const pointLayer = new PointLayer({ pane: 'pointsPane', updateWhenZooming: false, keepBuffer: 1 });
+function pointsNear(latlng, px) {
+  const z = map.getZoom(), scale = 256 * Math.pow(2, z), s = Math.sin(latlng.lat * Math.PI / 180);
+  const cx = (latlng.lng + 180) / 360 * scale, cy = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * scale, out = [];
+  for (const id of KD.range((cx - px) / scale * 360 - 180, y2lat((cy + px) / scale), (cx + px) / scale * 360 - 180, y2lat((cy - px) / scale))) if (mask[id]) {
+    const d = Math.hypot(MX[id] * scale - cx, MY[id] * scale - cy); if (d <= px) out.push([d, id]);
+  }
+  return out.sort((a, b) => a[0] - b[0] || C.sev[a[1]] - C.sev[b[1]]);
+}
+const MONTHS = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const DOWS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun', '?'];
+const D = M.dict;
+function crashPopup(list) {
+  const id = list[0][1];
+  const units = USERS.filter(([, b]) => C.units[id] & b).map(([n]) => n.toLowerCase()).join(', ') || 'none of ped/bike/moto/truck/bus';
+  const h = C.hour[id] === 255 ? '' : `, ${String(C.hour[id]).padStart(2, '0')}:00`;
+  let html = `<div class="pop"><h4><span class="sw" style="background:${SEV_COL[C.sev[id]]}"></span> ${SEV[C.sev[id]]} crash</h4><table>
+    <tr><td>When</td><td>${DOWS[C.dow[id]]} ${MONTHS[C.month[id]]} ${2000 + C.year[id]}${h}</td></tr>
+    <tr><td>Where</td><td>${D.street[C.street[id]]}, ${D.suburb[C.suburb[id]]}</td></tr>
+    <tr><td>Nature</td><td>${D.nature[C.nature[id]]} (${D.ctype[C.ctype[id]]})</td></tr>
+    <tr><td>DCA group</td><td>${D.dca[C.dca[id]]}</td></tr>
+    <tr><td>Conditions</td><td>${D.speed[C.speed[id]]} · ${D.light[C.light[id]]} · ${D.surface[C.surface[id]]}</td></tr>
+    <tr><td>Authority</td><td>${D.auth[C.auth[id]]}</td></tr>
+    <tr><td>Casualties</td><td>${C.fat[id]} killed, ${C.hosp[id]} hospitalised, ${C.med[id]} medically treated, ${C.minor[id]} minor</td></tr>
+    <tr><td>Units</td><td>${units}</td></tr>
+    <tr><td>Areas</td><td>${C.sa2[id] !== 65535 ? A.sa2.name[C.sa2[id]] : '–'} (SA2) · ${C.lga[id] !== 255 ? A.lga.name[C.lga[id]] : '–'} (LGA) · ${C.preg[id] !== 255 ? REGS[C.preg[id]] : '–'} (QPS)</td></tr>
+    <tr><td>Crash ref</td><td>${C.ref[id]}</td></tr></table>`;
+  if (list.length > 1) html += `<div class="more"><b>${list.length - 1} more crash${list.length > 2 ? 'es' : ''} here:</b><br>` +
+    list.slice(1, 40).map(([, j]) => `<span class="sw" style="background:${SEV_COL[C.sev[j]]}"></span> ${SEV[C.sev[j]]}, ${MONTHS[C.month[j]]} ${2000 + C.year[j]}, ${D.nature[C.nature[j]]}`).join('<br>') + (list.length > 41 ? '<br>…' : '') + '</div>';
+  return html + '</div>';
+}
+function onMapClick(latlng, feature) {
+  if (map.hasLayer(pointLayer)) {
+    const near = pointsNear(latlng, Math.max(5, radiusFor(map.getZoom()) + 3));
+    if (near.length) {
+      const j0 = near[0][1], same = near.filter(([, j]) => Math.abs(LON[j] - LON[j0]) < 2e-5 && Math.abs(LAT[j] - LAT[j0]) < 2e-5);
+      L.popup({ maxWidth: 360 }).setLatLng([LAT[j0], LON[j0]]).setContent(crashPopup(same)).openOn(map); return;
+    }
+  }
+  if (feature) {
+    const k = feature.properties[LEVEL_PROP[S.level]];
+    S.selArea = { level: S.level, k }; drawSideChart();
+    L.popup({ maxWidth: 340 }).setLatLng(latlng).setContent(areaPopup(k)).openOn(map);
+  }
+}
+map.on('click', e => onMapClick(e.latlng, null));
+
+// ---------- heatmap
+const HeatLayer = L.Layer.extend({
+  onAdd(m) { this._c = L.DomUtil.create('canvas', 'leaflet-zoom-hide'); m.getPane('heatPane').appendChild(this._c); m.on('moveend', this.redraw, this); this.redraw(); },
+  onRemove(m) { L.DomUtil.remove(this._c); m.off('moveend', this.redraw, this); },
+  redraw() {
+    if (!this._map) return;
+    const m = this._map, size = m.getSize(), c = this._c;
+    L.DomUtil.setPosition(c, m.containerPointToLayerPoint([0, 0]));
+    const cell = 2, z = m.getZoom(), scale = 256 * Math.pow(2, z), mpp = 40075016.686 * Math.cos(m.getCenter().lat * Math.PI / 180) / scale;
+    const sig = Math.max(0.8, Math.min(S.heatBw / mpp / cell, 80));
+    const pad = Math.ceil(3 * sig), gw = Math.ceil(size.x / cell) + 2 * pad, gh = Math.ceil(size.y / cell) + 2 * pad, g = new Float32Array(gw * gh);
+    const tl = m.containerPointToLatLng([-pad * cell, -pad * cell]), br = m.containerPointToLatLng([(gw - pad) * cell, (gh - pad) * cell]);
+    const org = m.project(m.containerPointToLatLng([0, 0]), z), wt = S.heatW;
+    for (const id of KD.range(tl.lng, br.lat, br.lng, tl.lat)) {
+      if (!mask[id]) continue;
+      const w = wt === 'crash' ? 1 : wt === 'cas' ? C.fat[id] + C.hosp[id] + C.med[id] + C.minor[id] : C.fat[id] + C.hosp[id]; if (!w) continue;
+      const gx = Math.floor((MX[id] * scale - org.x) / cell) + pad, gy = Math.floor((MY[id] * scale - org.y) / cell) + pad;
+      if (gx >= 0 && gy >= 0 && gx < gw && gy < gh) g[gy * gw + gx] += w;
+    }
+    gaussBlur(g, gw, gh, sig);
+    const posv = []; for (let i = 0; i < g.length; i += 3) if (g[i] > 1e-9) posv.push(g[i]);
+    posv.sort((a, b) => a - b);
+    const vmax = posv.length ? posv[Math.floor(posv.length * 0.995)] || posv[posv.length - 1] : 1;
+    const vw = Math.ceil(size.x / cell), vh = Math.ceil(size.y / cell), off = document.createElement('canvas'); off.width = vw; off.height = vh;
+    const octx = off.getContext('2d'), img = octx.createImageData(vw, vh), d = img.data;
+    for (let y = 0; y < vh; y++) for (let x = 0; x < vw; x++) {
+      const t = Math.min(1, g[(y + pad) * gw + x + pad] / vmax); if (t < 0.03) continue;
+      const [r, gg, b] = heatRamp(t), o = (y * vw + x) * 4; d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = Math.round(255 * Math.min(0.85, 0.25 + t * 0.75));
+    }
+    octx.putImageData(img, 0, 0); c.width = size.x; c.height = size.y;
+    const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = true; ctx.drawImage(off, 0, 0, vw * cell, vh * cell);
+  }
+});
+const HEAT_STOPS = [[0, [255, 237, 160]], [0.25, [254, 217, 118]], [0.5, [253, 141, 60]], [0.75, [227, 26, 28]], [1, [128, 0, 38]]];
+function heatRamp(t) { for (let i = 1; i < HEAT_STOPS.length; i++) if (t <= HEAT_STOPS[i][0]) { const [t0, a] = HEAT_STOPS[i - 1], [t1, b] = HEAT_STOPS[i], u = (t - t0) / (t1 - t0); return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]; } return HEAT_STOPS[4][1]; }
+function gaussBlur(g, w, h, sigma) {
+  const n = 3, wIdeal = Math.sqrt(12 * sigma * sigma / n + 1); let wl = Math.floor(wIdeal); if (wl % 2 === 0) wl--;
+  const wu = wl + 2, m = Math.round((12 * sigma * sigma - n * wl * wl - 4 * n * wl - 3 * n) / (-4 * wl - 4)), tmp = new Float32Array(g.length);
+  for (let i = 0; i < n; i++) { const r = ((i < m ? wl : wu) - 1) / 2; boxH(g, tmp, w, h, r); boxV(tmp, g, w, h, r); }
+}
+function boxH(src, dst, w, h, r) { const ia = 1 / (r + r + 1); for (let y = 0; y < h; y++) { let acc = 0; const row = y * w; for (let x = -r; x <= r; x++) acc += x >= 0 && x < w ? src[row + x] : 0; for (let x = 0; x < w; x++) { dst[row + x] = acc * ia; if (x + r + 1 < w) acc += src[row + x + r + 1]; if (x - r >= 0) acc -= src[row + x - r]; } } }
+function boxV(src, dst, w, h, r) { const ia = 1 / (r + r + 1); for (let x = 0; x < w; x++) { let acc = 0; for (let y = -r; y <= r; y++) acc += y >= 0 && y < h ? src[y * w + x] : 0; for (let y = 0; y < h; y++) { dst[y * w + x] = acc * ia; if (y + r + 1 < h) acc += src[(y + r + 1) * w + x]; if (y - r >= 0) acc -= src[(y - r) * w + x]; } } }
+const heatLayer = new HeatLayer();
+
+// ---------- hex Gi*
+const hexRenderer = L.canvas({ pane: 'hexPane', padding: 0.3 }), hexLayer = L.layerGroup();
+let hexState = null, qldOutline = null;
+function landMask() {
+  if (!qldOutline) qldOutline = topojson.merge(TOPO, TOPO.objects.sa2.geometries);
+  const size = map.getSize(), c = document.createElement('canvas'); c.width = size.x; c.height = size.y;
+  const ctx = c.getContext('2d'); ctx.beginPath();
+  for (const poly of qldOutline.coordinates) for (const ring of poly) { ring.forEach(([x, y], i) => { const p = map.latLngToContainerPoint([y, x]); i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); }); ctx.closePath(); }
+  ctx.fill('evenodd');
+  const data = ctx.getImageData(0, 0, size.x, size.y).data;
+  return (lat, lng) => { const p = map.latLngToContainerPoint([lat, lng]), x = Math.round(p.x), y = Math.round(p.y); return x >= 0 && y >= 0 && x < size.x && y < size.y && data[(y * size.x + x) * 4 + 3] > 0; };
+}
+async function computeHex(useStored) {
+  const st = $('status-hex'), res = S.hexRes, K = S.hexK;
+  const b = useStored && hexState ? hexState.bounds : map.getBounds();
+  const s = Math.max(b.getSouth(), -29.3), n = Math.min(b.getNorth(), -9.0), w = Math.max(b.getWest(), 137.8), e = Math.min(b.getEast(), 154.0);
+  if (s >= n || w >= e) { st.textContent = 'View is outside Queensland.'; return; }
+  const est = (L.latLng(s, w).distanceTo([s, e]) * L.latLng(s, w).distanceTo([n, w]) / 1e6) / [36.13, 5.161, 0.7373, 0.1053][res - 6];
+  if (est > 150000) { st.textContent = `About ${Math.round(est).toLocaleString()} cells in view. Zoom in or choose a larger cell size (limit 150,000).`; return; }
+  st.textContent = 'Computing…'; await new Promise(r => setTimeout(r, 30));
+  const t0 = performance.now(), cells = h3.polygonToCells([[n, w], [n, e], [s, e], [s, w], [n, w]], res), index = new Map();
+  cells.forEach((c, i) => index.set(c, i));
+  const x = new Float64Array(cells.length), ever = new Uint8Array(cells.length);
+  for (const id of KD.range(w, s, e, n)) { const k = index.get(h3.latLngToCell(LAT[id], LON[id], res)); if (k === undefined) continue; ever[k] = 1; if (mask[id]) x[k]++; }
+  let keep = ever;
+  if (S.hexArea === 'land') { const land = landMask(); keep = new Uint8Array(cells.length); cells.forEach((c, i) => { const [la, lo] = h3.cellToLatLng(c); keep[i] = land(la, lo) || ever[i] ? 1 : 0; }); }
+  const sel = [], pos = new Int32Array(cells.length).fill(-1);
+  for (let i = 0; i < cells.length; i++) if (keep[i]) { pos[i] = sel.length; sel.push(i); }
+  if (sel.length < 10) { st.textContent = 'Too few cells in the study area for this view.'; hexLayer.clearLayers(); return; }
+  const nb = sel.map(i => h3.gridDisk(cells[i], K).map(c => index.get(c)).filter(j => j !== undefined && j !== i && keep[j]).map(j => pos[j]));
+  const xs = Float64Array.from(sel, i => x[i]);
+  let perm = S.giPerm, note = '';
+  if (perm && sel.length * 999 * (K === 1 ? 6 : 18) > 2.5e8) { perm = false; note = ' Too many cells for permutation, so analytical z was used. Zoom in for permutation inference.'; }
+  const g = giStar(xs, nb, perm);
+  hexState = { bounds: L.latLngBounds([s, w], [n, e]), cells: sel.map(i => cells[i]), x: xs, g, res, K, nb };
+  drawHex();
+  const nh = g.cls.filter(c => c > 0).length, nc = g.cls.filter(c => c < 0).length;
+  st.textContent = `${sel.length.toLocaleString()} cells in the study area, ${nh} hot and ${nc} cold (${perm ? g.P.toLocaleString() + ' permutations' : 'analytical'}, ${S.giFdr ? 'FDR' : 'uncorrected'}), computed in ${Math.round(performance.now() - t0)} ms.${note}`;
+  updateLegend();
+}
+function drawHex() {
+  hexLayer.clearLayers(); if (!hexState) return;
+  const { cells, x, g } = hexState;
+  for (let i = 0; i < cells.length; i++) {
+    const c = g.cls[i]; if (!c && !S.hexNs) continue;
+    const poly = L.polygon(h3.cellToBoundary(cells[i]), { renderer: hexRenderer, pane: 'hexPane', weight: c ? 0.6 : 0.4, color: c ? '#fff' : '#9a9a9a', opacity: c ? 0.8 : 0.5, fillColor: GI_COL[c], fillOpacity: c ? 0.7 : 0.08 });
+    poly.on('click', ev => {
+      L.DomEvent.stopPropagation(ev);
+      if (map.hasLayer(pointLayer) && pointsNear(ev.latlng, Math.max(5, radiusFor(map.getZoom()) + 3)).length) return onMapClick(ev.latlng, null);
+      L.popup().setLatLng(ev.latlng).setContent(`<div class="pop"><h4>${GI_LAB[c]}</h4><table><tr><td>Crashes in cell</td><td>${x[i]}</td></tr>
+        <tr><td>Neighbourhood total</td><td>${x[i] + hexState.nb[i].reduce((a, j) => a + x[j], 0)} (${hexState.nb[i].length + 1} cells)</td></tr>
+        <tr><td>Gi* z</td><td>${g.z[i].toFixed(2)}</td></tr><tr><td>p (${g.perm ? 'pseudo' : 'normal'})</td><td>${g.p[i] < 0.001 ? '&lt;0.001' : g.p[i].toFixed(3)}</td></tr><tr><td>H3 cell</td><td>${cells[i]}</td></tr></table></div>`).openOn(map);
+    });
+    hexLayer.addLayer(poly);
+  }
+}
+
+// ---------- roads
+const roadsLayer = L.geoJSON(topojson.feature(TOPO, TOPO.objects.roads), {
+  renderer: L.canvas({ pane: 'roadsPane', padding: 0.3, tolerance: 4 }), style: { color: '#6a4ce2', weight: 1.6, opacity: 0.8 },
+  onEachFeature: (f, l) => l.bindTooltip(f.properties.road_name || 'State-controlled road', { sticky: true })
+});
+
+// ---------- legend
+const legend = L.control({ position: 'bottomright' });
+legend.onAdd = () => { const d = L.DomUtil.create('div', 'legend'); L.DomEvent.disableScrollPropagation(d); return d; };
+legend.addTo(map);
+function updateLegend() {
+  let h = ''; const mode = effMode();
+  if (mode === 'value' && AD) {
+    h += `<h4>${measureLabel()}, ${S.y0}–${S.y1}, by ${LEVEL_NAME[S.level]}</h4>`;
+    const off = SEQ.length - 1 - areaBreaks.length, isInt = !(S.measure === 'rate' || isAggMeasure() && S.aggUnit !== 'count');
+    const f = v => isInt ? Math.round(v).toLocaleString() : v.toFixed(v < 10 ? 2 : 1); let lo = 0;
+    for (let k = 0; k <= areaBreaks.length; k++) { const hi = areaBreaks[k]; h += `<div class="it"><span class="bx" style="background:${SEQ[seqIdx(k)]};opacity:.8"></span>${k === areaBreaks.length ? '&gt; ' + f(lo) : (k === 0 ? '≤ ' : f(lo) + ' – ') + f(hi)}</div>`; lo = hi; }
+    if (S.measure === 'rate') h += `<div class="it"><span class="bx" style="background:#fff;border-style:dashed"></span>Suppressed (mean ERP &lt; 1,000)</div>`;
+    h += `<div class="note">Quantile classes</div>`;
+  }
+  if ((mode === 'gi' && areaGi) || (map.hasLayer(hexLayer) && hexState)) {
+    const what = [mode === 'gi' ? `${LEVEL_NAME[S.level]} ${S.measure === 'rate' ? 'rates' : 'counts'}` : null, map.hasLayer(hexLayer) && hexState ? `H3 res ${hexState.res} hexes` : null].filter(Boolean).join(' · ');
+    h += `<h4>Getis-Ord Gi* (${what})</h4>`;
+    for (const c of [3, 2, 1, 0, -1, -2, -3]) h += `<div class="it"><span class="bx" style="background:${GI_COL[c]};opacity:${c ? .8 : .4}"></span>${GI_LAB[c]}</div>`;
+    const Ps = [mode === 'gi' && areaGi ? areaGi.P : null, map.hasLayer(hexLayer) && hexState && hexState.g.perm ? hexState.g.P : null].filter(Boolean);
+    h += `<div class="note">${S.giPerm ? `Conditional permutation (${[...new Set(Ps)].map(x => x.toLocaleString()).join(' / ') || '999'} draws)` : 'Analytical z'}; ${S.giFdr ? 'BH FDR-corrected' : 'uncorrected'}</div>`;
+  }
+  if (map.hasLayer(heatLayer)) h += `<h4>Kernel density (${S.heatW === 'crash' ? 'crashes' : S.heatW === 'cas' ? 'casualties' : 'killed + hospitalised'}, σ = ${S.heatBw >= 1000 ? S.heatBw / 1000 + ' km' : S.heatBw + ' m'})</h4><div class="grad"></div><div class="it" style="justify-content:space-between"><span>low</span><span>high (relative to view)</span></div>`;
+  if (map.hasLayer(pointLayer)) { h += '<h4>Crash severity</h4>'; [0, 1, 2, 3, 4].filter(s => S.sev.has(s)).forEach(s => h += `<div class="it"><span class="sw" style="background:${SEV_COL[s]}"></span>${SEV[s]}</div>`); }
+  if (map.hasLayer(roadsLayer)) h += `<h4>Roads</h4><div class="it"><span style="display:inline-block;width:16px;height:2px;background:#6a4ce2"></span>State-controlled road</div>`;
+  legend.getContainer().innerHTML = h || '<span class="note">No layers on</span>';
+}
+
+// ---------- sidebar year chart
+function drawSideChart() {
+  const el = $('side-chart'); let series, name;
+  if (S.selArea) { const { level, k } = S.selArea, yc = areaYearCounts(level); series = YEARS.map((_, y) => yc[k * NY + y]); name = `${A[level].name[k]}`; $('chart-clear').hidden = false; }
+  else { series = Array.from(agg.qld); name = 'Queensland'; $('chart-clear').hidden = true; }
+  $('chart-name').textContent = `Crashes per year, ${name}`;
+  const W = 318, H = 130, ml = 40, mr = 4, mt = 6, mb = 20, pw = W - ml - mr, ph = H - mt - mb;
+  const max = Math.max(1, ...series), step = niceStep(max / 3), top = Math.ceil(max / step) * step, bw = pw / NY, gap = Math.max(1, bw * 0.18);
+  let svg = `<svg width="${W}" height="${H}" role="img" aria-label="Crashes per year, ${esc(name)}">`;
+  for (let v = 0; v <= top; v += step) { const y = mt + ph - v / top * ph; svg += `<line x1="${ml}" x2="${W - mr}" y1="${y}" y2="${y}" stroke="#e6e6e6"/><text x="${ml - 5}" y="${y + 3.5}" font-size="10" text-anchor="end" fill="#666">${v.toLocaleString()}</text>`; }
+  series.forEach((v, i) => {
+    const yr = YEAR0 + i, inR = yr >= S.y0 && yr <= S.y1, x = ml + i * bw + gap / 2, h = v / top * ph, y = mt + ph - h, w = bw - gap, r = Math.min(3, w / 2, h);
+    if (h > 0) svg += `<path d="M${x},${mt + ph}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${mt + ph}Z" fill="${inR ? '#257de0' : '#b6d5f8'}"/>`;
+    svg += `<rect x="${ml + i * bw}" y="${mt}" width="${bw}" height="${ph}" fill="transparent" data-i="${i}"/>`;
+  });
+  [2001, 2005, 2010, 2015, 2020, 2025].forEach(yr => svg += `<text x="${ml + (yr - YEAR0 + 0.5) * bw}" y="${H - 6}" font-size="10" text-anchor="middle" fill="#666">${yr}</text>`);
+  if (S.sev.has(4)) { const x = ml + (2010 - YEAR0 + 1) * bw; svg += `<line x1="${x}" x2="${x}" y1="${mt}" y2="${mt + ph}" stroke="#191919" stroke-dasharray="3 3"/><text x="${x + 3}" y="${mt + 9}" font-size="9.5" fill="#191919">PDO ends</text>`; }
+  el.innerHTML = svg + '</svg>';
+  el.querySelectorAll('rect[data-i]').forEach(r => { r.addEventListener('mousemove', ev => showTip(ev, `<b>${YEAR0 + +r.dataset.i}</b><br>${series[+r.dataset.i].toLocaleString()} crashes`)); r.addEventListener('mouseleave', hideTip); });
+}
+
+// ---------- exports
+const q = s => /[",\n]/.test(String(s)) ? `"${String(s).replace(/"/g, '""')}"` : s;
+function filterSummary() {
+  const parts = [`years ${S.y0}-${S.y1}`, 'severity ' + [...S.sev].map(s => SEV[s]).join('/')];
+  if (S.users) parts.push('users ' + USERS.filter(([, b]) => S.users & b).map(([n]) => n).join('/'));
+  for (const [k, v] of Object.entries(S.f)) if (v >= 0) parts.push(`${k} ${D[k][v]}`);
+  if (S.dow !== 'all') parts.push('day ' + S.dow); if (S.hour !== 'all') parts.push('hour ' + S.hour);
+  return parts.join('; ');
+}
+$('exp-area').onclick = () => {
+  const L_ = A[S.level], rows = [`# ${filterSummary()}; map measure: ${measureLabel()}`, `${S.level}_code,${S.level}_name,crashes,mean_erp,rate_per_100k_per_year,rate_suppressed,sqkm,map_value,gi_z,gi_p,gi_class`];
+  for (let k = 0; k < AD.na; k++) rows.push([L_.code[k], q(L_.name[k]), AD.count[k], isFinite(AD.erp[k]) ? Math.round(AD.erp[k]) : '', isFinite(AD.rate[k]) ? AD.rate[k].toFixed(2) : '', AD.supp[k], L_.sqkm[k].toFixed(2),
+    isFinite(areaVals[k]) ? +areaVals[k].toFixed(4) : '', areaGi && areaGi.valid[k] ? areaGi.z[k].toFixed(4) : '', areaGi && areaGi.valid[k] ? areaGi.p[k].toFixed(5) : '', areaGi && areaGi.valid[k] ? areaGi.cls[k] : ''].join(','));
+  download(`qld_crashes_${S.level}_${S.y0}_${S.y1}.csv`, rows.join('\n'));
+};
+$('exp-crash').onclick = () => {
+  const out = [`# ${filterSummary()}`, 'crash_ref,year,month,day_of_week,hour,severity,longitude,latitude,street,suburb,nature,type,speed_limit,lighting,surface,authority,dca_group,killed,hospitalised,medically_treated,minor_injury,sa2_code_2021,lga_code_2021,police_region'];
+  for (let i = 0; i < N; i++) if (mask[i]) out.push([C.ref[i], 2000 + C.year[i], C.month[i], DOWS[C.dow[i]], C.hour[i] === 255 ? '' : C.hour[i], q(SEV[C.sev[i]]), LON[i].toFixed(5), LAT[i].toFixed(5),
+    q(D.street[C.street[i]]), q(D.suburb[C.suburb[i]]), q(D.nature[C.nature[i]]), q(D.ctype[C.ctype[i]]), q(D.speed[C.speed[i]]), q(D.light[C.light[i]]), q(D.surface[C.surface[i]]), q(D.auth[C.auth[i]]), q(D.dca[C.dca[i]]),
+    C.fat[i], C.hosp[i], C.med[i], C.minor[i], C.sa2[i] !== 65535 ? A.sa2.code[C.sa2[i]] : '', C.lga[i] !== 255 ? A.lga.code[C.lga[i]] : '', C.preg[i] !== 255 ? q(REGS[C.preg[i]]) : ''].join(','));
+  download(`qld_crashes_filtered_${S.y0}_${S.y1}.csv`, out.join('\n'));
+};
+
+// ================================================================ TRENDS (crash-level)
+function trendPop(y) {
+  if (TR.geo === 'qld') return T.erp.total[y];
+  if (TR.geo === 'preg') return A.preg.erp[TR.area][y];
+  return A[TR.geo].erp[TR.area][y];
+}
+function renderTrends() {
+  const a0 = S.y0 - YEAR0, a1 = S.y1 - YEAR0, yrs = YEARS.slice(a0, a1 + 1), ny = yrs.length;
+  const sevY = [0, 1, 2, 3, 4].map(() => new Float64Array(NY)), casY = [0, 1, 2, 3].map(() => new Float64Array(NY)), regY = REGS.map(() => new Float64Array(NY));
+  const month = new Float64Array(12), hd = Array.from({ length: 7 }, () => new Float64Array(24)), nat = new Float64Array(D.nature.length), spd = new Float64Array(D.speed.length);
+  const geo = TR.geo, k = TR.area, s2map = geo === 'sa4' ? A.sa2.sa4 : null;
+  for (let i = 0; i < N; i++) {
+    if (!pass[i]) continue;
+    if (geo === 'preg' && C.preg[i] !== k) continue;
+    if (geo === 'sa4' && (C.sa2[i] === 65535 || s2map[C.sa2[i]] !== k)) continue;
+    if (geo === 'lga' && C.lga[i] !== k) continue;
+    const y = C.year[i] - 1;
+    sevY[C.sev[i]][y]++; casY[0][y] += C.fat[i]; casY[1][y] += C.hosp[i]; casY[2][y] += C.med[i]; casY[3][y] += C.minor[i];
+    if (C.preg[i] !== 255) regY[C.preg[i]][y]++;
+    if (y < a0 || y > a1) continue;
+    if (C.month[i]) month[C.month[i] - 1]++;
+    if (C.dow[i] < 7 && C.hour[i] !== 255) hd[C.dow[i]][C.hour[i]]++;
+    nat[C.nature[i]]++; spd[C.speed[i]]++;
+  }
+  const rate = TR.measure === 'rate', pop = YEARS.map((_, y) => trendPop(y));
+  const val = (c, y, p) => rate ? c / (p || pop[y]) * 1e5 : c;
+  const f = rate ? fmt1 : fmt0, unit = rate ? 'per 100,000 population' : 'count';
+  const areaName = geo === 'qld' ? 'Queensland' : geo === 'preg' ? REGS[k] + ' police region' : A[geo].name[k] + ` (${LEVEL_NAME[geo]})`;
+  $('tr-title').textContent = `Crash trends: ${areaName}, ${S.y0}–${S.y1}`;
+  $('tr-sub').textContent = `Filters: ${filterSummary()}. ${rate ? 'Rates per 100,000 estimated resident population per year.' : 'Counts per year.'}${geo !== 'qld' && geo !== 'preg' ? ' Area assigned by point-in-polygon.' : geo === 'preg' ? ' Police region as recorded on the crash; population from SA2s assigned to the region.' : ''}`;
+  const sevList = [0, 1, 2, 3, 4].filter(s => S.sev.has(s));
+  // KPIs
+  const totC = yrs.reduce((a, _, j) => a + sevList.reduce((b, s) => b + sevY[s][a0 + j], 0), 0);
+  const totK = yrs.reduce((a, _, j) => a + casY[0][a0 + j], 0), totH = yrs.reduce((a, _, j) => a + casY[1][a0 + j], 0), popSum = pop.slice(a0, a1 + 1).reduce((a, b) => a + b, 0);
+  const crashY = YEARS.map((_, y) => sevList.reduce((b, s) => b + sevY[s][y], 0));
+  const trC = poisTrend(crashY.slice(a0, a1 + 1), pop.slice(a0, a1 + 1)), trK = poisTrend(Array.from(casY[0].slice(a0, a1 + 1)), pop.slice(a0, a1 + 1));
+  kpis($('tr-kpis'), [
+    { v: fmt0(totC), l: 'crashes', s: `${fmt1(totC / popSum * 1e5)} per 100k per year` },
+    { v: fmt0(totK), l: 'people killed', s: `${fmt2(totK / popSum * 1e5)} per 100k per year` },
+    { v: fmt0(totH), l: 'people hospitalised', s: `${fmt1(totH / popSum * 1e5)} per 100k per year` },
+    { v: aapcTxt(trC).split(' ')[0], l: 'crash rate AAPC', s: trC ? `95% CI ${f1s(trC.lo)} to ${f1s(trC.hi)}` : 'n/a' },
+    { v: aapcTxt(trK).split(' ')[0], l: 'death rate AAPC', s: trK ? `95% CI ${f1s(trK.lo)} to ${f1s(trK.hi)}` : 'n/a' },
+  ]);
+  // severity lines
+  const sevSeries = sevList.map(s => ({ name: SEV[s], color: s === 4 ? '#8a8a8a' : SEV_LINE[s], values: yrs.map((_, j) => val(sevY[s][a0 + j], a0 + j)) }));
+  $('cap-tsev').textContent = `${rate ? 'Crashes per 100,000 population' : 'Number of crashes'}, by most severe outcome.`;
+  lineChart($('c-tsev'), { x: yrs, series: sevSeries, fmt: f, unit, label: 'Crashes per year by severity' });
+  setDL('tsev', 'crashes_by_severity.csv', ['year', ...sevSeries.map(s => s.name)], yrs.map((y, j) => [y, ...sevSeries.map(s => +s.values[j].toFixed(3))]));
+  // casualty lines
+  const casNames = ['Killed', 'Hospitalised', 'Medically treated', 'Minor injury'];
+  const casSeries = casNames.map((n, c) => ({ name: n, color: SEV_LINE[c], values: yrs.map((_, j) => val(casY[c][a0 + j], a0 + j)) }));
+  $('cap-tcas').textContent = `${rate ? 'Casualties per 100,000 population' : 'Number of casualties'} in the filtered crashes.`;
+  lineChart($('c-tcas'), { x: yrs, series: casSeries, fmt: f, unit, label: 'Casualties per year' });
+  setDL('tcas', 'casualties_by_severity.csv', ['year', ...casNames], yrs.map((y, j) => [y, ...casSeries.map(s => +s.values[j].toFixed(3))]));
+  // deaths with CI
+  const dv = yrs.map((_, j) => val(casY[0][a0 + j], a0 + j)), db = yrs.map((_, j) => poisCI(casY[0][a0 + j]).map(c => val(c, a0 + j)));
+  $('cap-tdeath').textContent = rate ? 'Deaths per 100,000 population, with 95% CI.' : 'Number of people killed, with 95% CI treating the yearly count as Poisson.';
+  lineChart($('c-tdeath'), { x: yrs, series: [{ name: 'Killed', color: SEV_LINE[0], values: dv, band: db }], fmt: rate ? fmt2 : fmt0, unit, label: 'People killed per year' });
+  setDL('tdeath', 'deaths.csv', ['year', 'killed', 'erp', 'value', 'lo95', 'hi95'], yrs.map((y, j) => [y, casY[0][a0 + j], pop[a0 + j], +dv[j].toFixed(4), +db[j][0].toFixed(4), +db[j][1].toFixed(4)]));
+  // regions
+  $('card-treg').style.display = geo === 'qld' ? '' : 'none';
+  if (geo === 'qld') {
+    const rs = REGS.map((r, ri) => ({ name: r, color: CAT[ri], values: yrs.map((_, j) => rate ? regY[ri][a0 + j] / A.preg.erp[ri][a0 + j] * 1e5 : regY[ri][a0 + j]) }));
+    $('cap-treg').textContent = rate ? 'Crashes per 100,000 population (approximate region populations).' : 'Number of crashes.';
+    lineChart($('c-treg'), { x: yrs, series: rs, fmt: f, unit, label: 'Crashes by police region' });
+    setDL('treg', 'crashes_by_police_region.csv', ['year', ...REGS], yrs.map((y, j) => [y, ...rs.map(s => +s.values[j].toFixed(3))]));
+  }
+  // month
+  const mv = Array.from(month, v => v / ny);
+  $('cap-tmonth').textContent = `Mean crashes per year in each month, ${S.y0}–${S.y1}.`;
+  barChart($('c-tmonth'), { cats: MONTHS.slice(1), series: [{ name: 'Crashes', color: CAT[0], values: mv }], fmt: fmt0, height: 210, label: 'Crashes by month' });
+  setDL('tmonth', 'crashes_by_month.csv', ['month', 'mean_per_year', 'total'], MONTHS.slice(1).map((m, i) => [m, +mv[i].toFixed(2), month[i]]));
+  // hour x dow
+  $('cap-thour').textContent = `Crashes by hour (columns 0–23) and day, ${S.y0}–${S.y1}. Hover a cell for its count.`;
+  heatTable($('c-thour'), DOWS.slice(0, 7), Array.from({ length: 24 }, (_, h) => h), hd.map(r => Array.from(r)), fmt0);
+  setDL('thour', 'crashes_hour_by_day.csv', ['day', ...Array.from({ length: 24 }, (_, h) => 'h' + h)], hd.map((r, i) => [DOWS[i], ...r]));
+  // nature + speed
+  const ord = (arr, dict) => Array.from(arr, (v, i) => [dict[i], v]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
+  const totN = Array.from(nat).reduce((a, b) => a + b, 0) || 1;
+  const no = ord(nat, D.nature).slice(0, 12);
+  $('cap-tnat').textContent = `Crashes by nature, ${S.y0}–${S.y1} (top 12).`;
+  hbarChart($('c-tnat'), { cats: no.map(x => x[0]), values: no.map(x => x[1]), fmt: fmt0, extra: i => pct(no[i][1] / totN * 100), label: 'Crash nature' });
+  setDL('tnat', 'crashes_by_nature.csv', ['nature', 'crashes', 'pct'], ord(nat, D.nature).map(x => [x[0], x[1], +(x[1] / totN * 100).toFixed(2)]));
+  const so = Array.from(spd, (v, i) => [D.speed[i], v]).filter(x => x[1] > 0).sort((a, b) => (parseInt(a[0]) || 999) - (parseInt(b[0]) || 999));
+  $('cap-tspd').textContent = `Crashes by posted speed limit, ${S.y0}–${S.y1}.`;
+  hbarChart($('c-tspd'), { cats: so.map(x => x[0]), values: so.map(x => x[1]), color: CAT[6], fmt: fmt0, extra: i => pct(so[i][1] / totN * 100), label: 'Speed limit' });
+  setDL('tspd', 'crashes_by_speed_limit.csv', ['speed_limit', 'crashes'], so);
+  // table
+  const rowsT = yrs.map((y, j) => {
+    const yi = a0 + j, c = crashY[yi], kld = casY[0][yi], p = pop[yi], ci = poisCI(c), ck = poisCI(kld);
+    return [y, c, kld, casY[1][yi], p, c / p * 1e5, ci[0] / p * 1e5, ci[1] / p * 1e5, kld / p * 1e5, ck[0] / p * 1e5, ck[1] / p * 1e5];
+  });
+  $('cap-ttab').textContent = `${areaName}. Crash-rate AAPC ${aapcTxt(trC)}; death-rate AAPC ${aapcTxt(trK)} (95% CI), ${S.y0}–${S.y1}.${S.sev.has(4) && S.y0 <= 2010 && S.y1 > 2010 ? ' Warning: PDO is included across the 2010 break, so the crash trend is not interpretable.' : ''}`;
+  dataTable($('c-ttab'), ['Year', 'Crashes', 'Killed', 'Hospitalised', 'ERP', 'Crash rate', '95% CI', 'Death rate', '95% CI'],
+    rowsT.map(r => [r[0], fmt0(r[1]), fmt0(r[2]), fmt0(r[3]), fmt0(r[4]), fmt1(r[5]), `${fmt1(r[6])}–${fmt1(r[7])}`, fmt2(r[8]), `${fmt2(r[9])}–${fmt2(r[10])}`]));
+  setDL('ttab', 'annual_statistics.csv', ['year', 'crashes', 'killed', 'hospitalised', 'erp', 'crash_rate', 'crash_rate_lo', 'crash_rate_hi', 'death_rate', 'death_rate_lo', 'death_rate_hi'], rowsT.map(r => r.map((v, i) => i > 4 ? +v.toFixed(4) : v)));
+}
+
+// ================================================================ AGGREGATE TABS
+const agOKyear = y => { const yr = YEAR0 + y; return yr >= AG.y0 && yr <= AG.y1; };
+const agOKreg = r => AG.reg < 0 || r === AG.reg;
+const agYears = (last = 2025) => YEARS.filter(y => y >= AG.y0 && y <= Math.min(AG.y1, last));
+const agPop = y => AG.reg < 0 ? T.erp.total[y] : A.preg.erp[AG.reg][y];
+const agRegName = () => AG.reg < 0 ? 'Queensland' : REGS[AG.reg] + ' police region';
+// flag table summary: per flag per year counts + totals per year; by severity
+function flagSummary(table, nflags) {
+  const byY = Array.from({ length: nflags }, () => new Float64Array(NY)), totY = new Float64Array(NY);
+  const bySev = Array.from({ length: nflags }, () => new Float64Array(5)), totSev = new Float64Array(5);
+  const byReg = Array.from({ length: nflags }, () => new Float64Array(7)), totReg = new Float64Array(7);
+  const kil = new Float64Array(nflags), hos = new Float64Array(nflags);
+  const last = TABLE_LAST[table] || 2025;
+  for (const r of T[table]) {
+    if (!agOKyear(r[0]) || YEAR0 + r[0] > last) continue;
+    const inSev = AG.sev.has(r[2]);
+    // by severity (region filter applies; severity filter does not, so the gradient is visible)
+    if (agOKreg(r[1])) { totSev[r[2]] += r[4]; for (let k = 0; k < nflags; k++) if (r[3] & (1 << k)) bySev[k][r[2]] += r[4]; }
+    if (!inSev) continue;
+    if (r[1] < 7) { totReg[r[1]] += r[4]; for (let k = 0; k < nflags; k++) if (r[3] & (1 << k)) byReg[k][r[1]] += r[4]; }
+    if (!agOKreg(r[1])) continue;
+    totY[r[0]] += r[4];
+    for (let k = 0; k < nflags; k++) if (r[3] & (1 << k)) { byY[k][r[0]] += r[4]; kil[k] += r[5]; hos[k] += r[6]; }
+  }
+  return { byY, totY, bySev, totSev, byReg, totReg, kil, hos };
+}
+function agVal(c, tot, y) { return AG.measure === 'rate' ? c / agPop(y) * 1e5 : AG.measure === 'pct' ? (tot ? c / tot * 100 : NaN) : c; }
+const agFmt = () => AG.measure === 'rate' ? fmt1 : AG.measure === 'pct' ? (v => pct(v)) : fmt0;
+const agUnit = () => AG.measure === 'rate' ? 'per 100,000 population' : AG.measure === 'pct' ? '% of crashes' : 'crashes';
+function flagStatsTable(key, name, flags, F, ys) {
+  const a0 = AG.y0 - YEAR0, a1 = a0 + ys.length - 1, pops = ys.map((_, j) => agPop(a0 + j)), popSum = pops.reduce((a, b) => a + b, 0);
+  const totAll = ys.reduce((a, _, j) => a + F.totY[a0 + j], 0);
+  const rows = flags.map((fl, k) => {
+    const c = ys.reduce((a, _, j) => a + F.byY[k][a0 + j], 0), tr = poisTrend(Array.from(F.byY[k].slice(a0, a1 + 1)), pops);
+    return [fl, c, totAll ? c / totAll * 100 : NaN, F.kil[k], F.hos[k], c / popSum * 1e5, tr];
+  });
+  dataTable($('c-' + key), ['Group', 'Crashes', '% of crashes', 'Killed', 'Hospitalised', 'Rate /100k/yr', 'AAPC (95% CI)'],
+    rows.map(r => [r[0], fmt0(r[1]), pct(r[2]), fmt0(r[3]), fmt0(r[4]), fmt1(r[5]), aapcTxt(r[6])]));
+  setDL(key, name, ['group', 'crashes', 'pct_of_crashes', 'killed', 'hospitalised', 'rate_per_100k_per_year', 'aapc', 'aapc_lo', 'aapc_hi'],
+    rows.map(r => [r[0], r[1], +(r[2] || 0).toFixed(3), r[3], r[4], +r[5].toFixed(3), r[6] ? +r[6].aapc.toFixed(3) : '', r[6] ? +r[6].lo.toFixed(3) : '', r[6] ? +r[6].hi.toFixed(3) : '']));
+  return rows;
+}
+const sevCaption = () => 'Severity: ' + [...AG.sev].sort().map(s => T.crashSev[s]).join(', ') + '.';
+function flagLineCard(key, title, flags, F, colors, last) {
+  const ys = agYears(last), a0 = AG.y0 - YEAR0, f = agFmt();
+  const series = flags.map((fl, k) => ({ name: fl, color: colors[k], values: ys.map((_, j) => agVal(F.byY[k][a0 + j], F.totY[a0 + j], a0 + j)) }));
+  $('cap-' + key).textContent = `${title}, ${agRegName()}. ${agUnit()[0].toUpperCase() + agUnit().slice(1)}. ${sevCaption()}`;
+  lineChart($('c-' + key), { x: ys, series, fmt: f, unit: agUnit(), label: title });
+  setDL(key, key + '.csv', ['year', ...flags], ys.map((y, j) => [y, ...series.map(s => +(+s.values[j]).toFixed(4))]));
+}
+function flagSevCard(key, flags, F, colors) {
+  const sevs = [0, 1, 2, 3, 4].filter(s => F.totSev[s] > 0);
+  const series = flags.map((fl, k) => ({ name: fl, color: colors[k], values: sevs.map(s => F.bySev[k][s] / F.totSev[s] * 100) }));
+  $('cap-' + key).textContent = `% of crashes at each severity level involving each group, ${agRegName()}, ${AG.y0}–${key === 'vsev' ? Math.min(AG.y1, 2024) : AG.y1}. All severities shown.${AG.y1 > 2010 ? ' PDO covers 2001–2010 only.' : ''}`;
+  barChart($('c-' + key), { cats: sevs.map(s => T.crashSev[s]), series, fmt: v => pct(v), unit: '% of crashes', label: 'Share by severity' });
+  setDL(key, key + '.csv', ['severity', ...flags], sevs.map((s, i) => [T.crashSev[s], ...series.map(x => +x.values[i].toFixed(3))]));
+}
+
+function renderPeople() {
+  const ys = agYears(), a0 = AG.y0 - YEAR0, a1 = AG.y1 - YEAR0, statewide = AG.reg < 0;
+  const casSevOK = s => AG.sev.has(s); // casualty severity 0..3 aligns with crash severity 0..3
+  const ageSex = Array.from({ length: 9 }, () => new Float64Array(3)), ageY = Array.from({ length: 9 }, () => new Float64Array(NY)), ruY = T.roadUsers.map(() => new Float64Array(NY));
+  let totCas = 0;
+  for (const r of T.casualties) {
+    if (!agOKyear(r[0]) || !agOKreg(r[1]) || !casSevOK(r[2])) continue;
+    ageSex[r[3]][r[4]] += r[6]; ageY[r[3]][r[0]] += r[6]; ruY[r[5]][r[0]] += r[6]; totCas += r[6];
+  }
+  const rateOK = AG.measure === 'rate' && statewide, f = AG.measure === 'rate' ? (statewide ? fmt1 : fmt1) : fmt0;
+  const erpAge = (b, sex, y) => sex === 0 ? T.erp.male[b][y] : sex === 1 ? T.erp.female[b][y] : T.erp.male[b][y] + T.erp.female[b][y];
+  const sumErp = (b, sex) => { let e = 0; for (let y = a0; y <= a1; y++) e += erpAge(b, sex, y); return e; };
+  const ages = T.ages.slice(0, 8);
+  // age x sex
+  const sexSeries = [0, 1].map(sx => ({ name: T.sexes[sx], color: CAT[sx], values: ages.map((_, b) => rateOK ? ageSex[b][sx] / sumErp(b, sx) * 1e5 : ageSex[b][sx]) }));
+  $('cap-page').textContent = `${rateOK ? 'Casualties per 100,000 population of that age and sex, per year' : 'Number of casualties'}, ${agRegName()}, ${AG.y0}–${AG.y1}.${AG.measure === 'rate' && !statewide ? ' Age–sex rates need statewide population, so counts are shown.' : ''}${AG.measure === 'pct' ? ' % does not apply to casualties, so counts are shown.' : ''}`;
+  barChart($('c-page'), { cats: ages, series: sexSeries, fmt: rateOK ? fmt1 : fmt0, unit: rateOK ? 'per 100,000 per year' : 'casualties', label: 'Casualties by age and sex' });
+  setDL('page', 'casualties_age_sex.csv', ['age_group', 'male', 'female'], ages.map((a, b) => [a, +sexSeries[0].values[b].toFixed(4), +sexSeries[1].values[b].toFixed(4)]));
+  // age over time
+  const ageSeries = ages.map((a, b) => ({ name: a, color: CAT[b], values: ys.map((_, j) => rateOK ? ageY[b][a0 + j] / erpAge(b, 2, a0 + j) * 1e5 : ageY[b][a0 + j]) }));
+  $('cap-pagey').textContent = `${rateOK ? 'Casualties per 100,000 population in each age group' : 'Number of casualties'}, ${agRegName()}.`;
+  lineChart($('c-pagey'), { x: ys, series: ageSeries, fmt: rateOK ? fmt1 : fmt0, unit: rateOK ? 'per 100,000 in age group' : 'casualties', label: 'Casualties by age group' });
+  setDL('pagey', 'casualties_age_year.csv', ['year', ...ages], ys.map((y, j) => [y, ...ageSeries.map(s => +s.values[j].toFixed(4))]));
+  // road users
+  const rr = AG.measure === 'rate';
+  const ruSeries = T.roadUsers.map((u, k) => ({ name: u, color: CAT[k], values: ys.map((_, j) => rr ? ruY[k][a0 + j] / agPop(a0 + j) * 1e5 : ruY[k][a0 + j]) }));
+  $('cap-pru').textContent = `${rr ? 'Casualties per 100,000 population' : 'Number of casualties'} by road user type, ${agRegName()}.`;
+  lineChart($('c-pru'), { x: ys, series: ruSeries, fmt: rr ? fmt1 : fmt0, unit: rr ? 'per 100,000 population' : 'casualties', label: 'Casualties by road user' });
+  setDL('pru', 'casualties_road_user.csv', ['year', ...T.roadUsers], ys.map((y, j) => [y, ...ruSeries.map(s => +s.values[j].toFixed(4))]));
+  // drivers
+  const F = flagSummary('drivers', T.driverFlags.length);
+  flagLineCard('pdrv', 'Crashes involving each driver group', T.driverFlags, F, CAT);
+  // tables
+  const popSum = ys.reduce((a, _, j) => a + agPop(a0 + j), 0);
+  const prow = ages.map((a, b) => {
+    const c = ageSex[b][0] + ageSex[b][1] + ageSex[b][2], m = ageSex[b][0], fe = ageSex[b][1];
+    const tr = statewide ? poisTrend(Array.from(ageY[b].slice(a0, a1 + 1)), ys.map((_, j) => erpAge(b, 2, a0 + j))) : null;
+    return [a, c, totCas ? c / totCas * 100 : NaN, m, fe, statewide ? c / sumErp(b, 2) * 1e5 : NaN, statewide ? m / sumErp(b, 0) * 1e5 : NaN, statewide ? fe / sumErp(b, 1) * 1e5 : NaN, tr];
+  });
+  const unk = ageSex[8][0] + ageSex[8][1] + ageSex[8][2];
+  $('cap-ptab').textContent = `${agRegName()}, ${AG.y0}–${AG.y1}. Casualty severity: ${[...AG.sev].filter(s => s < 4).sort().map(s => T.casSev[s]).join(', ')}. ${fmt0(totCas)} casualties (${fmt0(unk)} of unknown age).${statewide ? ' Rates per 100,000 of the age(–sex) population per year. AAPC is for the persons rate.' : ' Age-specific rates and AAPC need statewide population.'}`;
+  dataTable($('c-ptab'), ['Age group', 'Casualties', '% of all', 'Male', 'Female', 'Rate', 'Male rate', 'Female rate', 'AAPC (95% CI)'],
+    prow.map(r => [r[0], fmt0(r[1]), pct(r[2]), fmt0(r[3]), fmt0(r[4]), fmt1(r[5]), fmt1(r[6]), fmt1(r[7]), aapcTxt(r[8])]));
+  setDL('ptab', 'casualties_by_age_summary.csv', ['age_group', 'casualties', 'pct', 'male', 'female', 'rate', 'male_rate', 'female_rate', 'aapc', 'aapc_lo', 'aapc_hi'],
+    prow.map(r => [r[0], r[1], +(r[2] || 0).toFixed(3), r[3], r[4], isFinite(r[5]) ? +r[5].toFixed(3) : '', isFinite(r[6]) ? +r[6].toFixed(3) : '', isFinite(r[7]) ? +r[7].toFixed(3) : '', r[8] ? +r[8].aapc.toFixed(3) : '', r[8] ? +r[8].lo.toFixed(3) : '', r[8] ? +r[8].hi.toFixed(3) : '']));
+  $('cap-pdtab').textContent = `${agRegName()}, ${AG.y0}–${AG.y1}. ${sevCaption()} Rates per 100,000 total population per year. Killed and hospitalised are casualties in those crashes.`;
+  const drows = flagStatsTable('pdtab', 'driver_involvement_summary.csv', T.driverFlags, F, ys);
+  const kc = ruY.reduce((a, r) => a + r.slice(a0, a1 + 1).reduce((x, y) => x + y, 0), 0);
+  kpis($('pe-kpis'), [
+    { v: fmt0(totCas), l: 'casualties', s: `${fmt1(totCas / popSum * 1e5)} per 100k per year` },
+    { v: pct(drows[2][2]), l: 'of crashes involved a young driver (16–24)' },
+    { v: pct(drows[3][2]), l: 'of crashes involved a senior driver (60+)' },
+    { v: pct(drows[6][2]), l: 'of crashes involved an unlicensed driver' },
+  ]);
+}
+function renderFactors() {
+  const F = flagSummary('factors', T.factorFlags.length), ys = agYears(), cols = [CAT[7], CAT[0], CAT[6], CAT[3]];
+  flagLineCard('fy', 'Crashes involving each factor', T.factorFlags, F, cols);
+  flagSevCard('fsev', T.factorFlags, F, cols);
+  const unitR = AG.measure, fr = unitR === 'rate' ? fmt1 : unitR === 'pct' ? (v => pct(v)) : fmt0;
+  const a0 = AG.y0 - YEAR0, a1 = AG.y1 - YEAR0;
+  const rp = REGS.map((_, ri) => { let e = 0; for (let y = a0; y <= a1; y++) e += A.preg.erp[ri][y]; return e; });
+  const series = T.factorFlags.map((fl, k) => ({ name: fl, color: cols[k], values: REGS.map((_, ri) => unitR === 'rate' ? F.byReg[k][ri] / rp[ri] * 1e5 : unitR === 'pct' ? F.byReg[k][ri] / F.totReg[ri] * 100 : F.byReg[k][ri]) }));
+  $('cap-freg').textContent = `${unitR === 'rate' ? 'Crashes per 100,000 population per year' : unitR === 'pct' ? '% of crashes in the region' : 'Number of crashes'}, ${AG.y0}–${AG.y1}. ${sevCaption()} The region selector does not apply.`;
+  barChart($('c-freg'), { cats: REGS, series, fmt: fr, unit: agUnit(), height: 260, label: 'Factors by region' });
+  setDL('freg', 'factors_by_region.csv', ['region', ...T.factorFlags], REGS.map((r, ri) => [r, ...series.map(s => +s.values[ri].toFixed(4))]));
+  $('cap-ftab').textContent = `${agRegName()}, ${AG.y0}–${AG.y1}. ${sevCaption()} Rates per 100,000 population per year.`;
+  const rows = flagStatsTable('ftab', 'factors_summary.csv', T.factorFlags, F, ys);
+  kpis($('fa-kpis'), rows.map(r => ({ v: pct(r[2]), l: `of crashes: ${r[0].toLowerCase()}`, s: `${fmt0(r[1])} crashes · ${fmt0(r[3])} killed` })));
+}
+function renderVehicles() {
+  const F = flagSummary('vehicles', T.vehicleFlags.length), vys = agYears(2024), ys = agYears(), cols = [CAT[1], CAT[6], CAT[2]], a0 = AG.y0 - YEAR0;
+  flagLineCard('vy', 'Crashes involving each vehicle type', T.vehicleFlags, F, cols, 2024);
+  if (AG.y1 === 2025) $('cap-vy').textContent += ' 2025 excluded: the Vehicle types table only has January–June 2025.';
+  flagSevCard('vsev', T.vehicleFlags, F, cols);
+  // restraints: rows [y, reg, sev, age, sex, user, use, count]
+  const belt = Array.from({ length: 4 }, () => new Float64Array(3)), helm = { 1: Array.from({ length: 4 }, () => new Float64Array(3)), 2: Array.from({ length: 4 }, () => new Float64Array(3)) };
+  const unr = Array.from({ length: 4 }, () => ({ u: new Float64Array(NY), k: new Float64Array(NY) }));
+  for (const r of T.restraints) {
+    if (!agOKyear(r[0]) || !agOKreg(r[1])) continue;
+    const use = T.restraintUse[r[6]];
+    if (r[5] === 0) {
+      const j = use === 'Restrained' ? 0 : use === 'Unrestrained' ? 1 : use === 'Restraint Use Not determined' ? 2 : -1;
+      if (j >= 0) belt[r[2]][j] += r[7];
+      if (j === 0 || j === 1) { unr[r[2]].k[r[0]] += r[7]; if (j === 1) unr[r[2]].u[r[0]] += r[7]; }
+    } else {
+      const j = use === 'Helmet Worn' ? 0 : use === 'Helmet Not Worn' ? 1 : use === 'Helmet Use Not determined' ? 2 : -1;
+      if (j >= 0) helm[r[5]][r[2]][j] += r[7];
+    }
+  }
+  const casSev = T.casSev;
+  const bsegs = [{ name: 'Restrained', color: CAT[0] }, { name: 'Unrestrained', color: CAT[7] }, { name: 'Not determined', color: '#c9c9c9' }];
+  $('cap-vbelt').textContent = `Vehicle occupants injured or killed, by casualty severity, ${agRegName()}, ${AG.y0}–${AG.y1}. All severities shown.`;
+  stackChart($('c-vbelt'), { rows: casSev, segs: bsegs, values: belt.map(r => Array.from(r)), label: 'Seatbelt use' });
+  setDL('vbelt', 'seatbelt_use.csv', ['casualty_severity', 'restrained', 'unrestrained', 'not_determined'], casSev.map((s, i) => [s, ...belt[i]]));
+  const hsegs = [{ name: 'Helmet worn', color: CAT[0] }, { name: 'Helmet not worn', color: CAT[7] }, { name: 'Not determined', color: '#c9c9c9' }];
+  const hrows = [], hvals = [];
+  for (const u of [1, 2]) casSev.forEach((s, i) => { hrows.push(`${u === 1 ? 'Motorcyclist' : 'Bicyclist'} · ${s}`); hvals.push(Array.from(helm[u][i])); });
+  $('cap-vhelm').textContent = `Motorcyclist and bicyclist casualties by casualty severity, ${agRegName()}, ${AG.y0}–${AG.y1}.`;
+  stackChart($('c-vhelm'), { rows: hrows, segs: hsegs, values: hvals, label: 'Helmet use' });
+  setDL('vhelm', 'helmet_use.csv', ['group', 'worn', 'not_worn', 'not_determined'], hrows.map((r, i) => [r, ...hvals[i]]));
+  const us = casSev.map((s, i) => ({ name: s, color: SEV_LINE[i], values: ys.map((_, j) => unr[i].k[a0 + j] ? unr[i].u[a0 + j] / unr[i].k[a0 + j] * 100 : NaN) }));
+  $('cap-vunr').textContent = `% unrestrained among vehicle-occupant casualties with known restraint status, by casualty severity, ${agRegName()}.`;
+  lineChart($('c-vunr'), { x: ys, series: us, fmt: v => pct(v), unit: '% unrestrained', height: 230, label: 'Unrestrained occupants' });
+  setDL('vunr', 'unrestrained_pct.csv', ['year', ...casSev], ys.map((y, j) => [y, ...us.map(s => isFinite(s.values[j]) ? +s.values[j].toFixed(3) : '')]));
+  $('cap-vtab').textContent = `${agRegName()}, ${AG.y0}–${AG.y1}. ${sevCaption()} Rates per 100,000 population per year.`;
+  const rows = flagStatsTable('vtab', 'vehicles_summary.csv', T.vehicleFlags, F, vys);
+  if (AG.y1 === 2025) $('cap-vtab').textContent += ' Vehicle rows end at 2024 (the table only has January–June 2025).';
+  const fatBelt = belt[0][0] + belt[0][1];
+  kpis($('ve-kpis'), rows.map(r => ({ v: pct(r[2]), l: `of crashes involved a ${r[0].toLowerCase()}`, s: `${fmt0(r[1])} crashes · ${fmt0(r[3])} killed` }))
+    .concat([{ v: pct(fatBelt ? belt[0][1] / fatBelt * 100 : NaN), l: 'of occupants killed were unrestrained', s: 'among those with known status' }]));
+}
+
+// ================================================================ tabs & UI
+const filtersEl = $('filters'), aggbar = $('aggbar');
+function setTab(t) {
+  S.tab = t;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'view-' + t));
+  if (t === 'map') { $('slot-map-filters').appendChild(filtersEl); setTimeout(() => map.invalidateSize(), 0); }
+  if (t === 'trends') $('slot-trend-filters').appendChild(filtersEl);
+  if (['people', 'factors', 'vehicles'].includes(t)) $('slot-agg-' + t).appendChild(aggbar);
+  hideTip(); renderActive();
+}
+function renderActive() {
+  try {
+    if (S.tab === 'trends') renderTrends();
+    else if (S.tab === 'people') renderPeople();
+    else if (S.tab === 'factors') renderFactors();
+    else if (S.tab === 'vehicles') renderVehicles();
+  } catch (e) { console.error(e); }
+}
+function buildUI() {
+  for (const id of ['y0', 'y1', 'ag-y0', 'ag-y1']) YEARS.forEach(y => $(id).add(new Option(y, y)));
+  $('y0').value = 2001; $('y1').value = 2025; $('ag-y0').value = 2001; $('ag-y1').value = 2025;
+  $('sev').innerHTML = SEV.map((s, i) => `<label><input type="checkbox" value="${i}" ${S.sev.has(i) ? 'checked' : ''}><span class="sw" style="background:${SEV_COL[i]}"></span>${i === 4 ? 'Property damage only' : s}</label>`).join('');
+  $('ag-sev').innerHTML = ['Fatal', 'Hospitalisation', 'Medical treatment', 'Minor injury', 'PDO (crash tables only, to 2010)'].map((s, i) => `<label><input type="checkbox" value="${i}" ${AG.sev.has(i) ? 'checked' : ''}>${s}</label>`).join('');
+  $('users').innerHTML = USERS.map(([n, b]) => `<label><input type="checkbox" value="${b}">${n}</label>`).join('');
+  for (const k of ['nature', 'ctype', 'speed', 'light', 'auth']) {
+    const sel = $('f-' + k); sel.add(new Option('All', -1));
+    D[k].map((v, i) => [v, i]).sort((a, b) => a[0].localeCompare(b[0], 'en', { numeric: true })).forEach(([v, i]) => sel.add(new Option(v, i)));
+  }
+  $('ag-reg').add(new Option('All Queensland', -1)); REGS.forEach((r, i) => $('ag-reg').add(new Option(r, i)));
+  $('m-nogeo').textContent = M.nogeo.toLocaleString(); $('m-match').textContent = (A.preg.match * 100).toFixed(1) + '%';
+  buildMeasureSelect(); fillTrendAreas();
+  $('slot-agg-people').appendChild(aggbar);
+}
+function fillTrendAreas() {
+  const sel = $('tr-area'); sel.innerHTML = '';
+  if (TR.geo === 'qld') { $('tr-area-row').style.display = 'none'; return; }
+  $('tr-area-row').style.display = 'flex';
+  const names = TR.geo === 'preg' ? REGS : A[TR.geo].name;
+  names.map((n, i) => [n, i]).sort((a, b) => a[0].localeCompare(b[0])).forEach(([n, i]) => sel.add(new Option(n, i)));
+  TR.area = +sel.value;
+}
+let refreshTimer = null;
+function dimPoints() { pointLayer.setOpacity((S.amode === 'gi' && S.level !== 'preg') || map.hasLayer(hexLayer) ? 0.3 : 1); }
+function refresh(what = {}) {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(() => {
+    if (what.filter !== false) applyFilters();
+    computeAreas(); drawAreas();
+    if (map.hasLayer(pointLayer)) pointLayer.redraw();
+    if (map.hasLayer(heatLayer)) heatLayer.redraw();
+    if (map.hasLayer(hexLayer) && hexState && what.filter !== false) computeHex(true);
+    drawSideChart(); updateLegend(); dimPoints(); renderActive();
+  }, 30);
+}
+function wire() {
+  document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+  $('y0').onchange = e => { S.y0 = +e.target.value; if (S.y0 > S.y1) { S.y1 = S.y0; $('y1').value = S.y1; } refresh(); };
+  $('y1').onchange = e => { S.y1 = +e.target.value; if (S.y1 < S.y0) { S.y0 = S.y1; $('y0').value = S.y0; } refresh(); };
+  $('sev').onchange = () => { S.sev = new Set([...$('sev').querySelectorAll('input:checked')].map(i => +i.value)); refresh(); };
+  $('users').onchange = () => { S.users = [...$('users').querySelectorAll('input:checked')].reduce((a, i) => a | +i.value, 0); refresh(); };
+  for (const k of ['nature', 'ctype', 'speed', 'light', 'auth']) $('f-' + k).onchange = e => { S.f[k] = +e.target.value; refresh(); };
+  $('f-dow').onchange = e => { S.dow = e.target.value; refresh(); };
+  $('f-hour').onchange = e => { S.hour = e.target.value; refresh(); };
+  $('reset').onclick = () => {
+    Object.assign(S, { y0: 2001, y1: 2025, sev: new Set([0, 1, 2, 3]), users: 0, dow: 'all', hour: 'all' });
+    for (const k in S.f) { S.f[k] = -1; $('f-' + k).value = -1; }
+    $('y0').value = 2001; $('y1').value = 2025; $('f-dow').value = 'all'; $('f-hour').value = 'all';
+    $('sev').querySelectorAll('input').forEach(i => i.checked = +i.value < 4); $('users').querySelectorAll('input').forEach(i => i.checked = false);
+    refresh();
+  };
+  $('level').onchange = e => { S.level = e.target.value; S.selArea = null; buildMeasureSelect(); refresh({ filter: false }); };
+  $('amode').onchange = () => { S.amode = $('amode').querySelector('input:checked').value; refresh({ filter: false }); };
+  $('measure').onchange = e => { S.measure = e.target.value; buildMeasureSelect(); refresh({ filter: false }); };
+  $('aggunit').value = S.aggUnit; $('aggunit').onchange = e => { S.aggUnit = e.target.value; refresh({ filter: false }); };
+  $('suppress').onchange = e => { S.suppress = e.target.checked; refresh({ filter: false }); };
+  $('chart-clear').onclick = () => { S.selArea = null; drawSideChart(); };
+  const toggle = (id, layer, box, after) => { $(id).onchange = e => { e.target.checked ? layer.addTo(map) : map.removeLayer(layer); $(box).classList.toggle('off', !e.target.checked); after && after(e.target.checked); updateLegend(); dimPoints(); }; };
+  toggle('on-points', pointLayer, 'ly-points'); toggle('on-heat', heatLayer, 'ly-heat');
+  toggle('on-hex', hexLayer, 'ly-hex', on => { if (on && !hexState) computeHex(false); }); toggle('on-roads', roadsLayer, 'ly-roads');
+  $('heat-bw').onchange = e => { S.heatBw = +e.target.value; heatLayer.redraw(); updateLegend(); };
+  $('heat-w').onchange = e => { S.heatW = e.target.value; heatLayer.redraw(); updateLegend(); };
+  $('hex-res').onchange = e => S.hexRes = +e.target.value; $('hex-k').onchange = e => S.hexK = +e.target.value; $('hex-area').onchange = e => S.hexArea = e.target.value;
+  $('hex-ns').onchange = e => { S.hexNs = e.target.checked; drawHex(); };
+  $('hex-run').onclick = () => { if (!map.hasLayer(hexLayer)) { $('on-hex').checked = true; hexLayer.addTo(map); $('ly-hex').classList.remove('off'); } computeHex(false); };
+  $('gi-inf').onchange = e => { S.giPerm = e.target.value === 'perm'; refresh({ filter: false }); if (hexState && map.hasLayer(hexLayer)) computeHex(true); };
+  $('gi-fdr').onchange = e => { S.giFdr = e.target.checked; refresh({ filter: false }); if (hexState && map.hasLayer(hexLayer)) computeHex(true); };
+  // trends
+  $('tr-geo').onchange = e => { TR.geo = e.target.value; fillTrendAreas(); renderTrends(); };
+  $('tr-area').onchange = e => { TR.area = +e.target.value; renderTrends(); };
+  $('tr-measure').onchange = () => { TR.measure = $('tr-measure').querySelector('input:checked').value; renderTrends(); };
+  // aggregate bar
+  $('ag-y0').onchange = e => { AG.y0 = +e.target.value; if (AG.y0 > AG.y1) { AG.y1 = AG.y0; $('ag-y1').value = AG.y1; } renderActive(); };
+  $('ag-y1').onchange = e => { AG.y1 = +e.target.value; if (AG.y1 < AG.y0) { AG.y0 = AG.y1; $('ag-y0').value = AG.y0; } renderActive(); };
+  $('ag-reg').onchange = e => { AG.reg = +e.target.value; renderActive(); };
+  $('ag-sev').onchange = () => { AG.sev = new Set([...$('ag-sev').querySelectorAll('input:checked')].map(i => +i.value)); renderActive(); };
+  $('ag-measure').onchange = () => { AG.measure = $('ag-measure').querySelector('input:checked').value; renderActive(); };
+  let rz = null; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(renderActive, 150); });
+}
+
+(async function init() {
+  try {
+    if (typeof DecompressionStream === 'undefined') throw new Error('This browser lacks DecompressionStream. Please use a current Chrome, Edge, Firefox or Safari.');
+    await decode();
+    buildUI(); wire(); setTab('map');
+    applyFilters(); computeAreas(); drawAreas();
+    pointLayer.addTo(map); roadsLayer.addTo(map);
+    drawSideChart(); updateLegend();
+    $('loading').remove();
+  } catch (err) {
+    $('loading').innerHTML = `<div>Could not load the data.</div><div class="note">${esc(err.message)}</div>`;
+    console.error(err);
+  }
+})();
+</script>
+</body>
+</html>
