@@ -4,7 +4,7 @@
 
 A standalone web app (no server-side code) covering Queensland road crashes from 2001 to 2025. It has six tabs:
 
-- **Map**: crash points, kernel-density heatmap, Getis-Ord Gi* hotspots (H3 hexes or ABS areas), and SA2/SA3/SA4/LGA/QPS-region choropleths showing counts or rates per 100k. TMR state-controlled roads are an overlay, with an OpenStreetMap basemap.
+- **Map**: crash points (with a ▶ Play animation of crashes accumulating month by month), kernel-density heatmap, Getis-Ord Gi* hotspots (H3 hexes or ABS areas), and SA2/SA3/SA4/LGA/QPS-region choropleths showing counts or rates per 100k. TMR state-controlled roads are an overlay, with an OpenStreetMap basemap. There are quick-zoom buttons (Queensland, South-East Qld, Brisbane, Townsville–Cairns), an on/off switch for the area map, and a Reset all button.
 - **Trends**: crash-level time series (counts or rates per 100k with 95% CIs), seasonality, hour × day, crash nature, speed zone, and annual statistics with Poisson AAPC. Uses the same filters as the Map, for Queensland, a police region, an SA4 or an LGA.
 - **People**: casualties by age × sex (age–sex-specific rates per 100k), by road user type, and driver-group involvement.
 - **Factors**: drink driving, driver speed, fatigue and defective vehicles, by year, severity and region.

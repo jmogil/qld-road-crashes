@@ -90,6 +90,15 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 #chart-title{display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:4px}
 #chart-title a{color:var(--accent);cursor:pointer}
 #status-hex{font-size:11.5px;color:var(--text-2);margin-top:4px;min-height:1em}
+.focusctl a{width:auto!important;height:auto!important;line-height:1.3!important;padding:5px 9px;font-size:12px;text-align:left;display:block;white-space:nowrap;color:#191919}
+.focusctl a.on{background:#e8f1fc;color:#1757ac;font-weight:600}
+.animctl{background:rgba(255,255,255,.96);padding:8px 10px;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.25);font-size:12px;width:330px}
+.animctl .r1{display:flex;gap:6px;align-items:center}
+.animctl button{padding:3px 9px}
+.animctl select{font:inherit;padding:2px 3px;border:1px solid var(--line);border-radius:4px}
+.animctl input[type=range]{width:100%;margin:6px 0 2px}
+.animctl .lab{color:#333;font-variant-numeric:tabular-nums}
+#resetall{margin-left:auto;white-space:nowrap}
 .legend{background:rgba(255,255,255,.94);padding:8px 10px;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.25);font-size:11.5px;max-width:250px;line-height:1.35}
 .legend h4{margin:6px 0 3px;font-size:11.5px}
 .legend h4:first-child{margin-top:0}
@@ -120,6 +129,7 @@ a.tablink{color:var(--accent);cursor:pointer}
     <button data-tab="vehicles">Vehicles &amp; restraints</button>
     <button data-tab="about">About &amp; sources</button>
   </nav>
+  <button id="resetall" title="Reset all filters, layers, settings and the map view on every tab">Reset all</button>
 </div>
 <div id="views">
 
@@ -140,6 +150,8 @@ a.tablink{color:var(--accent);cursor:pointer}
   </section>
   <section>
     <h2>Area map</h2>
+    <div class="layer" id="ly-area"><label><input type="checkbox" id="on-area" checked> Show area map (ABS ASGS 2021)</label>
+    <div class="opts">
     <div class="row"><label class="lbl" for="level">Geography</label><select id="level">
       <option value="sa2">SA2 (546 areas)</option><option value="sa3">SA3 (82)</option><option value="sa4">SA4 (19)</option><option value="lga">LGA (78)</option><option value="preg">QPS police region (7)</option></select></div>
     <div class="row"><label class="lbl">Show</label>
@@ -147,18 +159,18 @@ a.tablink{color:var(--accent);cursor:pointer}
         <label><input type="radio" name="amode" value="value" checked><span>Values</span></label>
         <label><input type="radio" name="amode" value="gi"><span>Gi* hotspots</span></label>
         <label><input type="radio" name="amode" value="outline"><span>Outline</span></label>
-        <label><input type="radio" name="amode" value="none"><span>Off</span></label>
       </span></div>
     <div class="row"><label class="lbl" for="measure">Measure</label><select id="measure"></select></div>
     <div class="row" id="aggunit-row" style="display:none"><label class="lbl" for="aggunit">Express as</label><select id="aggunit">
       <option value="count">Count of crashes</option><option value="rate">Rate per 100,000 population (per year)</option><option value="pct">% of all crashes in region</option></select></div>
     <label class="row" id="supp-row" style="display:none"><input type="checkbox" id="suppress" checked> Suppress rates where mean ERP &lt; 1,000</label>
     <div class="warn" id="map-note" hidden></div>
+    </div></div>
   </section>
   <section>
     <h2>Crash layers</h2>
     <div class="layer" id="ly-points"><label><input type="checkbox" id="on-points" checked> Crash points</label>
-      <div class="opts note">Coloured by severity. Click a point for details; stacked crashes at one location are listed.</div></div>
+      <div class="opts note">Coloured by severity. Click a point for details; stacked crashes at one location are listed. Use <b>▶ Play</b> (bottom left of the map) to watch crashes accumulate month by month over the selected years.</div></div>
     <div class="layer off" id="ly-heat"><label><input type="checkbox" id="on-heat"> Heatmap (kernel density)</label>
       <div class="opts">
         <div class="row"><label class="lbl" for="heat-bw">Bandwidth (σ)</label><select id="heat-bw">
@@ -379,7 +391,7 @@ const mask = new Uint8Array(N), pass = new Uint8Array(N);
 const S = {
   y0: 2001, y1: 2025, sev: new Set([0, 1, 2, 3]), users: 0,
   f: { nature: -1, ctype: -1, speed: -1, light: -1, auth: -1 }, dow: 'all', hour: 'all',
-  level: 'sa2', amode: 'value', measure: 'count', aggUnit: 'rate', suppress: true, selArea: null,
+  areaOn: true, level: 'sa2', amode: 'value', measure: 'count', aggUnit: 'rate', suppress: true, selArea: null,
   heatBw: 600, heatW: 'crash', hexRes: 8, hexK: 1, hexArea: 'road', hexNs: false,
   giPerm: true, giFdr: true, tab: 'map',
 };
@@ -736,7 +748,7 @@ function computeAreas() {
   if (S.amode === 'gi' && S.level === 'preg') note.push('Gi* is not computed for the 7 police regions (too few units). Showing values instead.');
   if (isAggMeasure()) note.push('Aggregate-table measure: only the Years and Severity filters apply. Values use the police region recorded in the TMR tables.' + (AGG_MEASURES[+S.measure.slice(4)][0] === 'vehicles' && S.y1 === 2025 ? ' The Vehicle types table only has January–June 2025, so 2025 is excluded.' : ''));
   $('map-note').hidden = !note.length; $('map-note').textContent = note.join(' ');
-  if (S.amode === 'gi' && S.level !== 'preg') {
+  if (S.areaOn && S.amode === 'gi' && S.level !== 'preg') {
     const adj = A[S.level].adj, valid = new Uint8Array(AD.na), idx = [], pos = new Int32Array(AD.na).fill(-1);
     for (let k = 0; k < AD.na; k++) if (isFinite(areaVals[k])) { valid[k] = 1; pos[k] = idx.length; idx.push(k); }
     const g = giStar(Float64Array.from(idx, k => areaVals[k]), idx.map(k => adj[k].filter(j => valid[j]).map(j => pos[j])), S.giPerm);
@@ -758,7 +770,7 @@ function areaStyle(f) {
 }
 function drawAreas() {
   if (areaLayer) { map.removeLayer(areaLayer); areaLayer = null; }
-  if (S.amode === 'none') return;
+  if (!S.areaOn) return;
   areaLayer = L.geoJSON(areaFeatures(S.level), {
     pane: 'areaPane', style: areaStyle,
     onEachFeature: (f, l) => {
@@ -810,7 +822,7 @@ const PointLayer = L.GridLayer.extend({
     const z = coords.z, scale = 256 * Math.pow(2, z), ox = coords.x * 256, oy = coords.y * 256, r = radiusFor(z), pad = r + 2;
     const ids = KD.range((ox - pad) / scale * 360 - 180, y2lat((oy + 256 + pad) / scale), (ox + 256 + pad) / scale * 360 - 180, y2lat((oy - pad) / scale));
     const by = [[], [], [], [], []];
-    for (const id of ids) if (mask[id]) by[C.sev[id]].push(id);
+    for (const id of ids) if (mask[id] && MI[id] <= animCut) by[C.sev[id]].push(id);
     for (let sv = 4; sv >= 0; sv--) {
       const list = by[sv]; if (!list.length) continue;
       ctx.fillStyle = SEV_COL[sv];
@@ -828,7 +840,7 @@ const pointLayer = new PointLayer({ pane: 'pointsPane', updateWhenZooming: false
 function pointsNear(latlng, px) {
   const z = map.getZoom(), scale = 256 * Math.pow(2, z), s = Math.sin(latlng.lat * Math.PI / 180);
   const cx = (latlng.lng + 180) / 360 * scale, cy = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * scale, out = [];
-  for (const id of KD.range((cx - px) / scale * 360 - 180, y2lat((cy + px) / scale), (cx + px) / scale * 360 - 180, y2lat((cy - px) / scale))) if (mask[id]) {
+  for (const id of KD.range((cx - px) / scale * 360 - 180, y2lat((cy + px) / scale), (cx + px) / scale * 360 - 180, y2lat((cy - px) / scale))) if (mask[id] && MI[id] <= animCut) {
     const d = Math.hypot(MX[id] * scale - cx, MY[id] * scale - cy); if (d <= px) out.push([d, id]);
   }
   return out.sort((a, b) => a[0] - b[0] || C.sev[a[1]] - C.sev[b[1]]);
@@ -885,7 +897,7 @@ const HeatLayer = L.Layer.extend({
     const tl = m.containerPointToLatLng([-pad * cell, -pad * cell]), br = m.containerPointToLatLng([(gw - pad) * cell, (gh - pad) * cell]);
     const org = m.project(m.containerPointToLatLng([0, 0]), z), wt = S.heatW;
     for (const id of KD.range(tl.lng, br.lat, br.lng, tl.lat)) {
-      if (!mask[id]) continue;
+      if (!mask[id] || MI[id] > animCut) continue;
       const w = wt === 'crash' ? 1 : wt === 'cas' ? C.fat[id] + C.hosp[id] + C.med[id] + C.minor[id] : C.fat[id] + C.hosp[id]; if (!w) continue;
       const gx = Math.floor((MX[id] * scale - org.x) / cell) + pad, gy = Math.floor((MY[id] * scale - org.y) / cell) + pad;
       if (gx >= 0 && gy >= 0 && gx < gw && gy < gh) g[gy * gw + gx] += w;
@@ -984,7 +996,7 @@ legend.onAdd = () => { const d = L.DomUtil.create('div', 'legend'); L.DomEvent.d
 legend.addTo(map);
 function updateLegend() {
   let h = ''; const mode = effMode();
-  if (mode === 'value' && AD) {
+  if (S.areaOn && mode === 'value' && AD) {
     h += `<h4>${measureLabel()}, ${S.y0}–${S.y1}, by ${LEVEL_NAME[S.level]}</h4>`;
     const off = SEQ.length - 1 - areaBreaks.length, isInt = !(S.measure === 'rate' || isAggMeasure() && S.aggUnit !== 'count');
     const f = v => isInt ? Math.round(v).toLocaleString() : v.toFixed(v < 10 ? 2 : 1); let lo = 0;
@@ -992,7 +1004,7 @@ function updateLegend() {
     if (S.measure === 'rate') h += `<div class="it"><span class="bx" style="background:#fff;border-style:dashed"></span>Suppressed (mean ERP &lt; 1,000)</div>`;
     h += `<div class="note">Quantile classes</div>`;
   }
-  if ((mode === 'gi' && areaGi) || (map.hasLayer(hexLayer) && hexState)) {
+  if ((S.areaOn && mode === 'gi' && areaGi) || (map.hasLayer(hexLayer) && hexState)) {
     const what = [mode === 'gi' ? `${LEVEL_NAME[S.level]} ${S.measure === 'rate' ? 'rates' : 'counts'}` : null, map.hasLayer(hexLayer) && hexState ? `H3 res ${hexState.res} hexes` : null].filter(Boolean).join(' · ');
     h += `<h4>Getis-Ord Gi* (${what})</h4>`;
     for (const c of [3, 2, 1, 0, -1, -2, -3]) h += `<div class="it"><span class="bx" style="background:${GI_COL[c]};opacity:${c ? .8 : .4}"></span>${GI_LAB[c]}</div>`;
@@ -1004,6 +1016,116 @@ function updateLegend() {
   if (map.hasLayer(roadsLayer)) h += `<h4>Roads</h4><div class="it"><span style="display:inline-block;width:16px;height:2px;background:#6a4ce2"></span>State-controlled road</div>`;
   legend.getContainer().innerHTML = h || '<span class="note">No layers on</span>';
 }
+
+// ---------- map focus buttons
+const VIEWS = { qld: [[-29.2, 137.9], [-10.0, 153.6]], seq: [[-28.35, 151.85], [-26.1, 153.6]], bne: [[-27.66, 152.83], [-27.2, 153.25]], north: [[-19.45, 145.35], [-16.55, 147.15]] };
+function fitView(k) { map.fitBounds(VIEWS[k], { paddingTopLeft: [120, 10], paddingBottomRight: [10, 110] }); document.querySelectorAll('.focusctl a').forEach(a => a.classList.toggle('on', a.dataset.view === k)); }
+const focusCtl = L.control({ position: 'topleft' });
+focusCtl.onAdd = () => {
+  const d = L.DomUtil.create('div', 'focusctl leaflet-bar');
+  d.innerHTML = [['qld', 'Queensland'], ['seq', 'South-East Qld'], ['bne', 'Brisbane'], ['north', 'Townsville–Cairns']].map(([k, l]) => `<a href="#" role="button" data-view="${k}" title="Zoom to ${l}">${l}</a>`).join('');
+  L.DomEvent.disableClickPropagation(d);
+  d.addEventListener('click', e => { const k = e.target.dataset.view; if (k) { e.preventDefault(); fitView(k); } });
+  return d;
+};
+focusCtl.addTo(map);
+map.on('dragstart', () => document.querySelectorAll('.focusctl a').forEach(a => a.classList.remove('on')));
+
+// ---------- animation: crashes accumulating month by month
+let MI = null, ORDER, MOFF, animCut = Infinity;
+const NM = NY * 12;
+function buildTimeIndex() {
+  MI = new Uint16Array(N); MOFF = new Uint32Array(NM + 1);
+  for (let i = 0; i < N; i++) { const m = (C.year[i] - 1) * 12 + Math.max(0, C.month[i] - 1); MI[i] = m; MOFF[m + 1]++; }
+  for (let m = 0; m < NM; m++) MOFF[m + 1] += MOFF[m];
+  const pos = MOFF.slice(0, NM); ORDER = new Uint32Array(N);
+  for (let i = 0; i < N; i++) ORDER[pos[MI[i]]++] = i;
+}
+const ANIM = { playing: false, start: 0, end: 0, cut: 0, cum: 0, raf: 0, last: 0, step: 3, ticks: 0, ready: false };
+function dot(ctx, x, y, r, sv) {
+  ctx.fillStyle = SEV_COL[sv];
+  if (r < 2.4) { ctx.fillRect(x - r, y - r, 2 * r, 2 * r); return; }
+  ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = r > 4 ? 1.2 : 0.8;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+}
+// draw crashes from months (m0, m1] straight onto the existing point tiles
+function drawMonths(m0, m1) {
+  let added = 0;
+  const tz = pointLayer._tileZoom, tiles = pointLayer._tiles || {}, onMap = map.hasLayer(pointLayer) && tz != null;
+  const scale = onMap ? 256 * Math.pow(2, tz) : 0, r = onMap ? radiusFor(tz) : 0;
+  for (let m = Math.max(0, m0 + 1); m <= m1; m++) for (let k = MOFF[m]; k < MOFF[m + 1]; k++) {
+    const id = ORDER[k]; if (!mask[id]) continue; added++;
+    if (!onMap) continue;
+    const px = MX[id] * scale, py = MY[id] * scale;
+    for (let tx = Math.floor((px - r - 1) / 256); tx <= Math.floor((px + r + 1) / 256); tx++)
+      for (let ty = Math.floor((py - r - 1) / 256); ty <= Math.floor((py + r + 1) / 256); ty++) {
+        const t = tiles[tx + ':' + ty + ':' + tz]; if (!t || !t.el || !t.el.getContext) continue;
+        dot(t.el.getContext('2d'), px - tx * 256, py - ty * 256, r, C.sev[id]);
+      }
+  }
+  return added;
+}
+function countTo(m) { let c = 0; for (let k = MOFF[Math.max(0, ANIM.start + 1)]; k < MOFF[Math.min(NM, m + 1)]; k++) if (mask[ORDER[k]]) c++; return c; }
+function animInit() {
+  ANIM.start = (S.y0 - YEAR0) * 12 - 1; ANIM.end = (S.y1 - YEAR0) * 12 + 11; ANIM.ready = true;
+  const sl = $('an-slider'); sl.min = ANIM.start; sl.max = ANIM.end;
+}
+function animSeek(m) {
+  if (!ANIM.ready) animInit();
+  ANIM.cut = Math.max(ANIM.start, Math.min(ANIM.end, m)); animCut = ANIM.cut; ANIM.cum = countTo(ANIM.cut);
+  if (map.hasLayer(pointLayer)) pointLayer.redraw();
+  if (map.hasLayer(heatLayer)) heatLayer.redraw();
+  animUI(true);
+}
+function animFrame(ts) {
+  if (!ANIM.playing) return;
+  if (ts - ANIM.last >= 100) {
+    ANIM.last = ts;
+    const next = Math.min(ANIM.end, ANIM.cut + ANIM.step), prevYear = Math.floor(ANIM.cut / 12);
+    ANIM.cum += drawMonths(ANIM.cut, next);
+    ANIM.cut = next; animCut = next;
+    if (map.hasLayer(heatLayer) && (++ANIM.ticks % 3 === 0 || next === ANIM.end)) heatLayer.redraw();
+    animUI(Math.floor(next / 12) !== prevYear);
+    if (next >= ANIM.end) { ANIM.playing = false; animUI(true); return; }
+  }
+  ANIM.raf = requestAnimationFrame(animFrame);
+}
+function animPlay() {
+  if (!map.hasLayer(pointLayer) && !map.hasLayer(heatLayer)) { $('on-points').checked = true; pointLayer.addTo(map); $('ly-points').classList.remove('off'); }
+  const fresh = !ANIM.ready || !isFinite(animCut) || ANIM.cut >= ANIM.end;
+  if (fresh) { animInit(); animSeek(ANIM.start); }
+  map.closePopup();
+  ANIM.playing = true; ANIM.last = 0; ANIM.raf = requestAnimationFrame(animFrame); animUI(false);
+}
+function animPause() { ANIM.playing = false; cancelAnimationFrame(ANIM.raf); if ($('an-play')) animUI(false); }
+function animStop(noRedraw) {
+  animPause(); const was = isFinite(animCut); animCut = Infinity; ANIM.ready = false;
+  if (was && !noRedraw) { if (map.hasLayer(pointLayer)) pointLayer.redraw(); if (map.hasLayer(heatLayer)) heatLayer.redraw(); }
+  animUI(true);
+}
+function animUI(chart) {
+  $('an-play').textContent = ANIM.playing ? '❚❚ Pause' : (isFinite(animCut) && ANIM.cut < ANIM.end ? '▶ Resume' : '▶ Play');
+  const sl = $('an-slider');
+  if (!isFinite(animCut)) {
+    sl.min = (S.y0 - YEAR0) * 12 - 1; sl.max = (S.y1 - YEAR0) * 12 + 11; sl.value = sl.max;
+    $('an-label').textContent = `Showing all crashes, ${S.y0}–${S.y1}. Press Play to watch them accumulate month by month.`;
+  } else {
+    sl.value = ANIM.cut;
+    $('an-label').textContent = ANIM.cut < ANIM.start + 1 ? `Start: January ${S.y0}` : `Up to ${MONTHS[ANIM.cut % 12 + 1]} ${YEAR0 + Math.floor(ANIM.cut / 12)} · ${ANIM.cum.toLocaleString('en-AU')} crashes so far`;
+  }
+  if (chart) drawSideChart();
+}
+const animCtl = L.control({ position: 'bottomleft' });
+animCtl.onAdd = () => {
+  const d = L.DomUtil.create('div', 'animctl');
+  d.innerHTML = `<div class="r1"><button id="an-play" class="primary">▶ Play</button><button id="an-stop" title="Stop and show the whole period">■ Stop</button>
+    <span class="note" style="margin:0 0 0 auto">Speed</span><select id="an-speed" aria-label="Animation speed"><option value="1">Slow</option><option value="3" selected>Medium</option><option value="6">Fast</option></select></div>
+    <input type="range" id="an-slider" step="1" aria-label="Animation month"><div class="lab" id="an-label"></div>
+    <div class="note" style="margin:2px 0 0">Points and heatmap animate. Area maps and hotspots show the full period.</div>`;
+  L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
+  return d;
+};
+animCtl.addTo(map);
 
 // ---------- sidebar year chart
 function drawSideChart() {
@@ -1017,7 +1139,8 @@ function drawSideChart() {
   for (let v = 0; v <= top; v += step) { const y = mt + ph - v / top * ph; svg += `<line x1="${ml}" x2="${W - mr}" y1="${y}" y2="${y}" stroke="#e6e6e6"/><text x="${ml - 5}" y="${y + 3.5}" font-size="10" text-anchor="end" fill="#666">${v.toLocaleString()}</text>`; }
   series.forEach((v, i) => {
     const yr = YEAR0 + i, inR = yr >= S.y0 && yr <= S.y1, x = ml + i * bw + gap / 2, h = v / top * ph, y = mt + ph - h, w = bw - gap, r = Math.min(3, w / 2, h);
-    if (h > 0) svg += `<path d="M${x},${mt + ph}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${mt + ph}Z" fill="${inR ? '#257de0' : '#b6d5f8'}"/>`;
+    const done = !isFinite(animCut) || yr <= YEAR0 + Math.floor(animCut / 12);
+    if (h > 0) svg += `<path d="M${x},${mt + ph}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${mt + ph}Z" fill="${inR && done ? '#257de0' : '#b6d5f8'}"/>`;
     svg += `<rect x="${ml + i * bw}" y="${mt}" width="${bw}" height="${ph}" fill="transparent" data-i="${i}"/>`;
   });
   [2001, 2005, 2010, 2015, 2020, 2025].forEach(yr => svg += `<text x="${ml + (yr - YEAR0 + 0.5) * bw}" y="${H - 6}" font-size="10" text-anchor="middle" fill="#666">${yr}</text>`);
@@ -1360,11 +1483,39 @@ function fillTrendAreas() {
   names.map((n, i) => [n, i]).sort((a, b) => a[0].localeCompare(b[0])).forEach(([n, i]) => sel.add(new Option(n, i)));
   TR.area = +sel.value;
 }
+function setLayer(layer, box, wrap, on) { $(box).checked = on; $(wrap).classList.toggle('off', !on); if (on) layer.addTo(map); else map.removeLayer(layer); }
+const radio = (id, v) => { const el = $(id).querySelector(`input[value="${v}"]`); if (el) el.checked = true; };
+function resetAll() {
+  animStop(true); map.closePopup();
+  Object.assign(S, { y0: 2001, y1: 2025, sev: new Set([0, 1, 2, 3]), users: 0, dow: 'all', hour: 'all', areaOn: true, level: 'sa2', amode: 'value', measure: 'count', aggUnit: 'rate',
+    suppress: true, selArea: null, heatBw: 600, heatW: 'crash', hexRes: 8, hexK: 1, hexArea: 'road', hexNs: false, giPerm: true, giFdr: true });
+  for (const k in S.f) { S.f[k] = -1; $('f-' + k).value = -1; }
+  Object.assign(TR, { geo: 'qld', area: 0, measure: 'count' });
+  Object.assign(AG, { y0: 2001, y1: 2025, reg: -1, sev: new Set([0, 1, 2, 3]), measure: 'count' });
+  // filter controls
+  $('y0').value = 2001; $('y1').value = 2025; $('f-dow').value = 'all'; $('f-hour').value = 'all';
+  $('sev').querySelectorAll('input').forEach(i => i.checked = +i.value < 4); $('users').querySelectorAll('input').forEach(i => i.checked = false);
+  // area map
+  $('on-area').checked = true; $('ly-area').classList.remove('off'); $('level').value = 'sa2'; radio('amode', 'value');
+  $('aggunit').value = 'rate'; $('suppress').checked = true; buildMeasureSelect();
+  // layers and settings
+  hexState = null; hexLayer.clearLayers(); $('status-hex').textContent = '';
+  setLayer(pointLayer, 'on-points', 'ly-points', true); setLayer(heatLayer, 'on-heat', 'ly-heat', false);
+  setLayer(hexLayer, 'on-hex', 'ly-hex', false); setLayer(roadsLayer, 'on-roads', 'ly-roads', true);
+  $('heat-bw').value = '600'; $('heat-w').value = 'crash'; $('hex-res').value = '8'; $('hex-k').value = '1'; $('hex-area').value = 'road'; $('hex-ns').checked = false;
+  $('gi-inf').value = 'perm'; $('gi-fdr').checked = true; $('an-speed').value = '3'; ANIM.step = 3;
+  // trends and aggregate tabs
+  $('tr-geo').value = 'qld'; fillTrendAreas(); radio('tr-measure', 'count');
+  $('ag-y0').value = 2001; $('ag-y1').value = 2025; $('ag-reg').value = -1; radio('ag-measure', 'count');
+  $('ag-sev').querySelectorAll('input').forEach(i => i.checked = +i.value < 4);
+  fitView('qld'); refresh();
+}
 let refreshTimer = null;
-function dimPoints() { pointLayer.setOpacity((S.amode === 'gi' && S.level !== 'preg') || map.hasLayer(hexLayer) ? 0.3 : 1); }
+function dimPoints() { pointLayer.setOpacity((S.areaOn && S.amode === 'gi' && S.level !== 'preg') || map.hasLayer(hexLayer) ? 0.3 : 1); }
 function refresh(what = {}) {
   clearTimeout(refreshTimer);
   refreshTimer = setTimeout(() => {
+    if (isFinite(animCut)) animStop(true);
     if (what.filter !== false) applyFilters();
     computeAreas(); drawAreas();
     if (map.hasLayer(pointLayer)) pointLayer.redraw();
@@ -1390,6 +1541,12 @@ function wire() {
     refresh();
   };
   $('level').onchange = e => { S.level = e.target.value; S.selArea = null; buildMeasureSelect(); refresh({ filter: false }); };
+  $('on-area').onchange = e => { S.areaOn = e.target.checked; $('ly-area').classList.toggle('off', !S.areaOn); refresh({ filter: false }); };
+  $('resetall').onclick = resetAll;
+  $('an-play').onclick = () => ANIM.playing ? animPause() : animPlay();
+  $('an-stop').onclick = () => animStop();
+  $('an-speed').onchange = e => ANIM.step = +e.target.value;
+  $('an-slider').oninput = e => { animPause(); animSeek(+e.target.value); };
   $('amode').onchange = () => { S.amode = $('amode').querySelector('input:checked').value; refresh({ filter: false }); };
   $('measure').onchange = e => { S.measure = e.target.value; buildMeasureSelect(); refresh({ filter: false }); };
   $('aggunit').value = S.aggUnit; $('aggunit').onchange = e => { S.aggUnit = e.target.value; refresh({ filter: false }); };
@@ -1421,11 +1578,11 @@ function wire() {
 (async function init() {
   try {
     if (typeof DecompressionStream === 'undefined') throw new Error('This browser lacks DecompressionStream. Please use a current Chrome, Edge, Firefox or Safari.');
-    await decode();
+    await decode(); buildTimeIndex();
     buildUI(); wire(); setTab('map');
     applyFilters(); computeAreas(); drawAreas();
     pointLayer.addTo(map); roadsLayer.addTo(map);
-    drawSideChart(); updateLegend();
+    drawSideChart(); updateLegend(); animUI(false); fitView('qld');
     $('loading').remove();
   } catch (err) {
     $('loading').innerHTML = `<div>Could not load the data.</div><div class="note">${esc(err.message)}</div>`;
